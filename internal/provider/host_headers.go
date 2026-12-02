@@ -27,9 +27,10 @@ func nativeEngine(ua string) bool {
 		strings.HasPrefix(ua, "acp-extension-codex/")
 }
 
-// A Codex or Claude Code request carries its engine's identity to the
-// vendor. Apply this after PassHeaders and custom headers, before a
-// signature covers them, so settings cannot put the host identity back.
+// Every vendor request excludes host attribution. Codex and Claude Code
+// requests additionally carry their actual engine identity. Apply this after
+// PassHeaders and custom headers, before a signature covers them, so settings
+// cannot put the host identity back.
 // Remote magpie and provider plugins have an internal header protocol.
 func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 	if p.IsRemoteMagpie() || p.IsPlugin() {
@@ -40,10 +41,8 @@ func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 	if source.id == p.ID && nativeEngine(source.h.Get("User-Agent")) {
 		ua, originator = source.h.Get("User-Agent"), source.h.Get("Originator")
 	}
-	// Keep other clients' existing User-Agent policy. Neither a protocol
-	// nor a model name proves a request came from these engines.
-	if !nativeEngine(h.Get("User-Agent")) && !nativeEngine(ua) {
-		return
+	if h.Get("User-Agent") == "" {
+		h.Set("User-Agent", "")
 	}
 	if nativeEngine(ua) && p.Account == nil && !p.OwnClient() {
 		// Fixed headers are a fallback when no engine was identified.
@@ -84,14 +83,16 @@ func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 		delete(h, k)
 		if name == "user-agent" || name == "originator" {
 			v := ""
-			if source.id == p.ID {
-				v = source.h.Get(k)
-			}
-			if v == "" {
-				if name == "user-agent" {
-					v = ua
-				} else {
-					v = originator
+			if p.Account == nil && !p.OwnClient() && (nativeEngine(ua) || p.PassesUserAgent()) {
+				if source.id == p.ID {
+					v = source.h.Get(k)
+				}
+				if v == "" {
+					if name == "user-agent" {
+						v = ua
+					} else {
+						v = originator
+					}
 				}
 			}
 			if v != "" && !hostName(v) {
@@ -105,14 +106,40 @@ func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 	}
 }
 
+// Model list callers take single-valued headers, including an empty
+// User-Agent to override the catalog reader's default. Keep custom casing.
+func (p Provider) managementHeaders(ctx context.Context, headers map[string]string) map[string]string {
+	h := make(http.Header, len(headers)+1)
+	for k, v := range headers {
+		if strings.EqualFold(k, "User-Agent") {
+			k = "User-Agent"
+		}
+		h[k] = []string{v}
+	}
+	p.withoutHostHeaders(ctx, h)
+	out := make(map[string]string, len(h))
+	for k, vs := range h {
+		if len(vs) > 0 {
+			out[k] = vs[0]
+		}
+	}
+	return out
+}
+
 // Match names and product tokens, not words such as "shaping".
 func hostName(s string) bool {
 	for _, word := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
 	}) {
-		if word == "hapi" || word == "magpie" {
+		if word == "hapi" || word == "magpie" || word == "usemagpie" {
 			return true
 		}
 	}
 	return false
+}
+
+// ClearHostIdentity covers auxiliary HTTP APIs without a Provider signer.
+// Credentials and conversation identifiers retain their original bytes.
+func ClearHostIdentity(h http.Header) {
+	(Provider{}).withoutHostHeaders(context.Background(), h)
 }

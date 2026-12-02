@@ -1177,6 +1177,7 @@ func probeOnce(ctx context.Context, p Provider, proto Protocol, url string, body
 	}
 	if client := testClient(ctx); client != "" {
 		clientHeaders(client, req.Header)
+		ctx = WithEngineIdentity(ctx, req.Header.Get("User-Agent"), req.Header.Get("Originator"))
 	}
 	if p.IsPlugin() {
 		// a model its vendor has queued is said so at once, not waited

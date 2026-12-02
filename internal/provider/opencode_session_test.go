@@ -106,14 +106,14 @@ func TestOpenCodeSessionOnEveryCall(t *testing.T) {
 	if s := sign(mine, "https://opencode.ai/zen/v1/systemone").Values("x-opencode-session"); len(s) != 1 || s[0] != "ses_mine" {
 		t.Errorf("the user's own session: %q", s)
 	}
-	if h := mine.listHeadersAt("https://opencode.ai/zen/v1"); h["X-Opencode-Session"] != "ses_mine" || len(h) != 1 {
+	if h := mine.listHeadersAt("https://opencode.ai/zen/v1"); h["X-Opencode-Session"] != "ses_mine" || h["User-Agent"] != "" || len(h) != 2 {
 		t.Errorf("the user's own session in a list: %q", h)
 	}
 	other := Provider{ID: "other", Key: "k", Chat: "https://other.test/v1"}
 	if h := sign(other, "https://other.test/v1/chat/completions"); h.Get("x-opencode-session") != "" || h.Get("x-opencode-session-id") != "" {
 		t.Errorf("another vendor: %v", h)
 	}
-	if h := other.listHeadersAt("https://other.test/v1"); len(h) != 0 {
+	if h := other.listHeadersAt("https://other.test/v1"); len(h) != 1 || h["User-Agent"] != "" {
 		t.Errorf("another vendor's list: %v", h)
 	}
 }

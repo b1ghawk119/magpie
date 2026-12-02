@@ -177,6 +177,9 @@ func (p Provider) listHeaders() map[string]string {
 	if h == nil {
 		h = map[string]string{}
 	}
+	if !slices.ContainsFunc(slices.Collect(maps.Keys(h)), func(k string) bool { return strings.EqualFold(k, "User-Agent") }) {
+		h["User-Agent"] = "magpie"
+	}
 	for k := range h {
 		if strings.EqualFold(k, "x-api-key") {
 			delete(h, k)
@@ -195,11 +198,11 @@ func (p Provider) listHeaders() map[string]string {
 func (p Provider) listHeadersAt(u string) map[string]string {
 	h := p.listHeaders()
 	if !OpenCodeURL(u) {
-		return h
+		return p.managementHeaders(context.Background(), h)
 	}
 	for k := range h {
 		if strings.EqualFold(k, "x-opencode-session") {
-			return h
+			return p.managementHeaders(context.Background(), h)
 		}
 	}
 	h = maps.Clone(h)
@@ -215,7 +218,7 @@ func (p Provider) listHeadersAt(u string) map[string]string {
 	if !slices.ContainsFunc(slices.Collect(maps.Keys(h)), func(k string) bool { return strings.EqualFold(k, "x-opencode-client") }) {
 		h["X-Opencode-Client"] = "cli"
 	}
-	return h
+	return p.managementHeaders(context.Background(), h)
 }
 
 // remotePrice is what a remote magpie's list said the model costs there,

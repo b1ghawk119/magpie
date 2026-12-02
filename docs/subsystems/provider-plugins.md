@@ -585,3 +585,17 @@ that can't be asked counts the CLI as there, and its authorize says what
 is missing, as before. Where the CLI goes and how it is kept current is
 the plugin's. Tests: `TestPluginInstallsItsCLI`,
 `TestPluginSignInInstallsItsCLI`.
+
+
+## Fork vendor header boundary
+
+The host's `unsaid` filters Magpie/HAPI attribution on outgoing fetch requests,
+including both Request objects and init headers. Node HTTP/HTTPS client header
+rendering and Bun's ClientHttp2Session request method use the same rule; using a
+named import cannot skip it. Authentication and opaque continuity headers are
+preserved. The `x-magpie-account` pin is retained on fetches to the configured
+local gateway's `/v1/` API, which consumes it before forwarding to a vendor.
+Plugins still receive their internal request metadata before their hook runs.
+`TestPluginVendorIdentity` sends real requests to loopback servers through these
+APIs, including raw header arrays and later set/append calls. A plugin's own raw
+socket or subprocess network implementation is outside these HTTP hooks.

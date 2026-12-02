@@ -75,6 +75,11 @@ HAPI initializes Codex app-server as `hapi`, which Codex uses for both its
 User-Agent and originator. `hapiCodex` requires that host name and Codex's
 turn headers, then enables the same routing, Responses shaping and upstream
 header forwarding as a standalone Codex. Usage and routing show `codex`.
+On the vendor-facing copy, `vendorAgentHeaders` restores the interactive
+Codex TUI identity (`codex-tui` in originator and both User-Agent product
+tokens), keeping the incoming engine version, platform and terminal.
+This shape was captured from the local Codex TUI; `codex exec` was separately
+observed as `codex_exec`. Existing non-HAPI entry points stay unchanged.
 Claude Code launched through HAPI retains its `claude-cli/… (external,
 sdk-ts)` User-Agent and follows the existing Claude path. A `magpie-hapi`
 token resolves to the identified engine; an unrelated explicit agent token
@@ -82,6 +87,20 @@ keeps its original attribution. A HAPI name alone proves neither engine.
 `TestHapiAgentIdentity`, `TestHapiCodexForwarding` and
 `TestHapiClaudeForwarding` cover identity, as-sent requests, Claude model tiers
 and helper calls. Historical usage records keep the names originally recorded.
+`Provider.withoutHostHeaders` removes host attribution from these engines'
+outgoing headers after client/custom overrides and before AWS signing;
+the identified engine's User-Agent and originator take precedence over
+fixed provider values. A shared provider's `codex-tui` override therefore
+cannot mislabel `codex_exec` or Claude Code. `WithEngineIdentity` carries
+the identity to auxiliary APIs through the caller context, and `stampUA`
+uses it for image, embedding and other native API requests.
+Credentials and opaque continuity values stay intact. Other agents keep
+their existing User-Agent policy. Remote-magpie and provider-plugin
+communication retains its internal header protocol. HTTP turns, unary
+and trigger compaction, encrypted-reasoning recovery and WebSocket handshakes
+are covered by `TestHapiEgress*`; provider-level tests cover custom-header
+reintroduction. Tool definitions and request bodies are outside this change,
+including host names present in instructions or conversation content.
 
 ## Cross-provider native checkpoints (downstream)
 

@@ -7367,6 +7367,9 @@ func (s *Server) forwardOnce(ctx context.Context, p provider.Provider, to provid
 	ctx = provider.WithConversation(ctx, conv)
 	// the agent's own headers the provider lists, which Sign passes on to
 	// it alone (PassHeaders)
+	if !p.IsRemoteMagpie() {
+		in = vendorAgentHeaders(ctx, in)
+	}
 	ctx = provider.WithClientHeaders(ctx, p.ID, in)
 	if !countsTokens(path) {
 		// the user's own fields for the provider (#1604), last, so the

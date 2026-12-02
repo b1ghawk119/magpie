@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/yetone/magpie/internal/catalog"
+	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/usage"
 )
 
@@ -112,6 +113,15 @@ func withCaller(next http.Handler) http.Handler {
 			return
 		}
 		ctx := context.WithValue(r.Context(), callerCtx{}, c)
+		engine := r.Header
+		if c.relayed {
+			engine = engine.Clone()
+			engine.Set("User-Agent", c.ua)
+		}
+		if fromCodex(engine) || fromClaudeCode(engine) {
+			engine = vendorAgentHeaders(ctx, engine)
+			ctx = provider.WithEngineIdentity(ctx, engine.Get("User-Agent"), engine.Get("Originator"))
+		}
 		if searchingFrom(r) {
 			// another magpie's search: only the model itself searches
 			ctx = context.WithValue(ctx, searchingKey{}, true)

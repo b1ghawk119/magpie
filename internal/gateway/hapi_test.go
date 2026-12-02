@@ -72,7 +72,10 @@ func TestHapiCodexForwarding(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatal("HAPI Codex lost the as-sent request shape")
 	}
-	for _, k := range []string{"User-Agent", "Originator", "X-Codex-Turn-Metadata", "X-OpenAI-Internal-Codex-Responses-Lite", "Session-Id"} {
+	if f.head.Get("User-Agent") != codexUAForTest || f.head.Get("Originator") != "codex-tui" {
+		t.Fatalf("upstream client identity: %q / %q", f.head.Get("User-Agent"), f.head.Get("Originator"))
+	}
+	for _, k := range []string{"X-Codex-Turn-Metadata", "X-OpenAI-Internal-Codex-Responses-Lite", "Session-Id"} {
 		if f.head.Get(k) != r.Header.Get(k) {
 			t.Errorf("lost header %s", k)
 		}
@@ -101,6 +104,8 @@ func TestHapiClaudeForwarding(t *testing.T) {
 	setup(t, provider.Anthropic, f)
 	p, _ := provider.Find("fake")
 	p.Models = []string{"flash"}
+	p.MagpieUserAgent = true
+	p.Headers = map[string]string{"Originator": "hapi", "X-Hapi-Trace": "private", "X-Magpie-Trace": "private"}
 	provider.Save(*p)
 	old := StandIn
 	StandIn = func(agent, model string) string {
@@ -116,6 +121,8 @@ func TestHapiClaudeForwarding(t *testing.T) {
 		r.Header.Set("User-Agent", "claude-cli/2.1.333 (external, sdk-ts)")
 		r.Header.Set("X-App", "cli")
 		r.Header.Set("Anthropic-Version", "2023-06-01")
+		r.Header.Set("X-Stainless-Lang", "js")
+		r.Header.Set("X-Claude-Code-Session-Id", "test-claude-session")
 
 		rec := httptest.NewRecorder()
 		New().Handler().ServeHTTP(rec, r)
@@ -124,6 +131,14 @@ func TestHapiClaudeForwarding(t *testing.T) {
 		}
 		if f.head.Get("User-Agent") != r.Header.Get("User-Agent") || f.head.Get("X-App") != "cli" {
 			t.Fatal("Claude SDK headers not forwarded")
+		}
+		if f.head.Get("X-Stainless-Lang") != "js" || f.head.Get("X-Claude-Code-Session-Id") != "test-claude-session" {
+			t.Fatal("Claude SDK/session headers not preserved")
+		}
+		for _, k := range []string{"Originator", "X-Hapi-Trace", "X-Magpie-Trace"} {
+			if f.head.Get(k) != "" {
+				t.Fatalf("Claude request leaked host header %s", k)
+			}
 		}
 		if observedKind(claudeCodeAs(r, agentOf(r)), "", []byte(`{"max_tokens":5,"messages":[{"role":"user","content":"hi"}]}`)) != "auxiliary" {
 			t.Fatal("helper call not recognized")

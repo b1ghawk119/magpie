@@ -33,6 +33,9 @@ func (s *Server) exportCheckpoint(r *http.Request, body []byte, writer checkpoin
 		ctx = context.WithValue(ctx, exporterOnly{}, true)
 		ctx = context.WithValue(ctx, unaryCompactKey{}, false)
 		req := r.Clone(ctx)
+		// Keep the engine identity before removing the turn-only headers
+		// used to recognize a hosted Codex, including a custom agent token.
+		req.Header = vendorAgentHeaders(ctx, req.Header)
 		req.URL.Path = "/v1/responses"
 		req.URL.RawQuery = ""
 		req.Header.Del("X-Codex-Turn-State")

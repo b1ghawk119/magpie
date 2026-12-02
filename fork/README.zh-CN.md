@@ -34,8 +34,14 @@ Windows 自更新需要 `.exe`，Mac 自更新需要 `.zip`，首次安装用 `.
 
 ## HAPI 托管的 Agent 与更新监测
 
-从 `v0.1.5371+hawk.1` 起，HAPI 托管的 Codex 请求依据 HAPI 客户端名和 Codex 请求头识别，路由和用量显示为 Codex，专用转发处理也按 Codex 执行。HAPI 启动的 Claude Code SDK 保留 Claude Code 请求头，使用对应的模型档位和辅助请求处理。旧的请求记录保留原来的名字。无需新增配置选项。
+候选版本 `v0.1.5371+hawk.1`（尚未发布）将 HAPI 托管的 Codex 请求依据 HAPI 客户端名和 Codex 请求头识别，路由和用量显示为 Codex，专用转发处理也按 Codex 执行。HAPI 启动的 Claude Code SDK 保留 Claude Code 请求头，使用对应的模型档位和辅助请求处理。旧的请求记录保留原来的名字。无需新增配置选项。
 
 同步流程每次优先构建最新的缺失版本，最多同时构建两个版本。相同源码对一个失败版本最多自动尝试两次；修复源码后会重新尝试。所有上游版本仍会被发现，积压版本随后补齐。合并冲突或任何必需检查失败均不发布。
 
-`watch_updates.py` 是 GitHub 定时任务的本机后备：每 30 分钟检查同步任务，超过 45 分钟没有启动且当前没有运行时，用 GitHub CLI 触发一次同步。此 Windows 主机的 WSL 已安装对应 systemd timer；电脑关闭期间仍由 GitHub 定时任务负责。它沿用本机 gh 登录，不保存额外凭证。用 `systemctl status magpie-updates-watch.timer` 查看，用 `journalctl -u magpie-updates-watch.service` 看触发记录。
+`watch_updates.py` 是 GitHub 定时任务的本机后备：配套 systemd timer 每 30 分钟检查同步任务，超过 45 分钟没有启动且当前没有运行时，用 GitHub CLI 触发一次同步。脚本和 unit 文件已提供，尚未在此主机启用：2026-12-02 GitHub 拒绝构建调度，返回 `Actions has been disabled for this repository`，需要先恢复 GitHub Actions。启用后沿用本机 gh 登录，不保存额外凭证；电脑关闭期间由 GitHub 定时任务负责。用 `systemctl status magpie-updates-watch.timer` 查看，用 `journalctl -u magpie-updates-watch.service` 看触发记录。
+
+HAPI 拉起 Codex 时，上游收到 Codex TUI 的整组客户端头：`Originator: codex-tui`、`codex-tui/<传入版本>` User-Agent，以及原有的会话、轮次和功能请求头。版本、系统、架构和终端取自传入请求，不固定到本机版本。已有明确身份的 `codex_exec`、`codex_cli_rs` 等独立入口保持原样。HAPI 拉起 Claude Code 时，上游收到 Claude Code 原有的客户端和 SDK 请求头。
+
+这些 Agent 请求在应用透传头及供应商自定义头之后，会清除 HAPI/Magpie 的归属标识。已识别 Agent 的 User-Agent 和 Originator 优先；供应商固定值仅作未识别客户端的兜底。因此同一供应商保存 `Originator: codex-tui`，也不会把 `codex_exec` 或 Claude Code 变成 TUI。五个会话及功能透传项可以保留，认证、会话及轮次状态等不透明值保持原样。图片、嵌入等辅助 API 也沿用调用者的身份。
+
+网关之间的内部通信协议保留，最终向普通供应商发送时再处理。工具定义、系统提示词和聊天正文不因这个功能而改写；HAPI 提示词中的署名等内容仍属于正文。这项修改约束请求头身份，不把网络传输实现变成 Agent 原生网络栈。默认生效，无需新开关。

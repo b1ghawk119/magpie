@@ -5,8 +5,10 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+StateDirectory=magpie-updates-watch
+StateDirectoryMode=0700
 WorkingDirectory=/root/magpie-work/magpie
 Environment=HOME=/root
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/python3 /root/magpie-work/magpie/fork/watch_updates.py
-TimeoutStartSec=120
+TimeoutStartSec=150

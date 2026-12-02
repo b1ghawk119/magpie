@@ -38,7 +38,7 @@ Windows 自更新需要 `.exe`，Mac 自更新需要 `.zip`，首次安装用 `.
 
 同步流程每次优先构建最新的缺失版本，最多同时构建两个版本。相同源码对一个失败版本最多自动尝试两次；修复源码后会重新尝试。所有上游版本仍会被发现，积压版本随后补齐。合并冲突或任何必需检查失败均不发布。
 
-`watch_updates.py` 是 GitHub 定时任务的本机后备：配套 systemd timer 每 30 分钟检查同步任务，超过 45 分钟没有启动且当前没有运行时，用 GitHub CLI 触发一次同步。脚本和 unit 文件已提供，尚未在此主机启用：2026-12-02 GitHub 拒绝构建调度，返回 `Actions has been disabled for this repository`，需要先恢复 GitHub Actions。启用后沿用本机 gh 登录，不保存额外凭证；电脑关闭期间由 GitHub 定时任务负责。用 `systemctl status magpie-updates-watch.timer` 查看，用 `journalctl -u magpie-updates-watch.service` 看触发记录。
+`magpie-updates-watch.timer` 每 30 分钟检查同步任务。同步超过 45 分钟没有启动且当前没有运行时，`watch_updates.py` 用本机已登录的 GitHub CLI 触发一次同步。GitHub 若明确返回 `Actions has been disabled for this repository`，巡检记录拒绝时间并暂停自动提交。之后继续查询运行记录，发现同仓库有新同步或发布任务时恢复调度。用 `systemctl status magpie-updates-watch.timer` 查看计划，用 `journalctl -u magpie-updates-watch.service` 查看调度状态。GitHub 解除禁用后，可先手动启动 `fork-sync.yml` 以确认恢复。
 
 HAPI 拉起 Codex 时，上游收到 Codex TUI 的整组客户端头：`Originator: codex-tui`、`codex-tui/<传入版本>` User-Agent，以及原有的会话、轮次和功能请求头。版本、系统、架构和终端取自传入请求，不固定到本机版本。已有明确身份的 `codex_exec`、`codex_cli_rs` 等独立入口保持原样。HAPI 拉起 Claude Code 时，上游收到 Claude Code 原有的客户端和 SDK 请求头。
 

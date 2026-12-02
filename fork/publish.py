@@ -10,7 +10,8 @@ base=f'https://github.com/{repo}/releases/download/{quote(tag,safe="")}/'
 files=sorted(Path('dist').glob('magpie-*'))
 sums=Path('dist/SHA256SUMS').read_text(); sig=Path('dist/SHA256SUMS.sig').read_text().strip()
 assets={p.name:{'url':base+p.name,'github':base+p.name,'size':p.stat().st_size} for p in files}
-notes=f"Upstream {up['url']}\n\nDownstream build `{os.environ['SOURCE']}`. Windows desktop executable and macOS DMG / update ZIP.\n\n"+up['body']
+extra=Path('fork/release-notes') / (tag + '.md')
+notes=(extra.read_text()+'\n\n' if extra.exists() else '')+f"Upstream {up['url']}\n\nDownstream build `{os.environ['SOURCE']}`. Windows desktop executable and macOS DMG / update ZIP.\n\n"+up['body']
 Path('dist/feed.json').write_text(json.dumps(dict(version=tag[1:],notes=notes,url=page,assets=assets,signed=dict(sums=sums,sig=sig))))
 Path('release-notes.md').write_text(notes)
 # A draft is invisible to update clients. Resume a partial upload after failure.

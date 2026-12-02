@@ -4,7 +4,7 @@ set -euo pipefail
 [[ ${VERSION#"$REF+hawk."} =~ ^[1-9][0-9]*$ ]]
 # Hold the downstream patch against a fixed upstream baseline. Never resolve a
 # conflict by taking upstream or skipping the patch. main owns the automation.
-base=fc4406fbb924537643e45e61ab6200c5ae5f2520
+base=62ccc5d52a8819519c852f58db12cac1da6c60d9
 git fetch --no-tags --depth=1 origin "$base"
 git diff --binary "$base" HEAD -- . ':!.github/workflows' > "$RUNNER_TEMP/fork.patch"
 git fetch --no-tags --depth=1 https://github.com/yetone/magpie.git "refs/tags/$REF"

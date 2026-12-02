@@ -1,0 +1,12 @@
+[Unit]
+Description=Resume Magpie fork release discovery if GitHub scheduling is stale
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/magpie-work/magpie
+Environment=HOME=/root
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 /root/magpie-work/magpie/fork/watch_updates.py
+TimeoutStartSec=120

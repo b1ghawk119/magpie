@@ -31,3 +31,11 @@
 `main` 维护 fork 改动。每个上游版本对应一个独立合并后的源码提交，发布 tag 指向该提交。`fork-sync.yml` 每 15 分钟检查上游已经发布的 Releases。构建任务在指定上游 tag 上通过 `git apply --3way` 合入 fork 相对基线的改动。冲突或验证失败将停止该版本的发布，上一份已发布安装包继续可用。维护者在 `main` 解决冲突后，可以手动运行 `fork-release.yml` 并传入对应的上游 tag。
 
 Windows 自更新需要 `.exe`，Mac 自更新需要 `.zip`，首次安装用 `.dmg`。CI 生成 `SHA256SUMS`，用本仓库的 Ed25519 私钥签名，并生成 GitHub 构建来源证明。更新通道的指针在 `update-feed` 分支。仓库设置中的 `FORK_UPDATE_SIGNING_KEY` 是后续版本的签名凭证，客户端内置公钥在 `internal/update/signed.go`。
+
+## HAPI 托管的 Agent 与更新监测
+
+从 `v0.1.5371+hawk.1` 起，HAPI 托管的 Codex 请求依据 HAPI 客户端名和 Codex 请求头识别，路由和用量显示为 Codex，专用转发处理也按 Codex 执行。HAPI 启动的 Claude Code SDK 保留 Claude Code 请求头，使用对应的模型档位和辅助请求处理。旧的请求记录保留原来的名字。无需新增配置选项。
+
+同步流程每次优先构建最新的缺失版本，最多同时构建两个版本。相同源码对一个失败版本最多自动尝试两次；修复源码后会重新尝试。所有上游版本仍会被发现，积压版本随后补齐。合并冲突或任何必需检查失败均不发布。
+
+`watch_updates.py` 是 GitHub 定时任务的本机后备：每 30 分钟检查同步任务，超过 45 分钟没有启动且当前没有运行时，用 GitHub CLI 触发一次同步。此 Windows 主机的 WSL 已安装对应 systemd timer；电脑关闭期间仍由 GitHub 定时任务负责。它沿用本机 gh 登录，不保存额外凭证。用 `systemctl status magpie-updates-watch.timer` 查看，用 `journalctl -u magpie-updates-watch.service` 看触发记录。

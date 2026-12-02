@@ -53,8 +53,9 @@ var Vars = []string{
 	"PRIME_AGENT_CODING_AGENT_DIR",
 	// mu's agent folder (agentDirFor in kyrn/bin/mu.mjs), KYRN_ its old name
 	"MU_AGENT_DIR", "KYRN_AGENT_DIR", "MU_CODING_AGENT_DIR", "KYRN_CODING_AGENT_DIR",
-	// StepCode: config root resolution and folder overrides
-	"STEP_CODING_AGENT_DIR", "STEPCODE_CONFIG_DIR",
+	// StepCode: config root resolution and folder overrides, and the folder
+	// it keeps its sessions in instead
+	"STEP_CODING_AGENT_DIR", "STEPCODE_CONFIG_DIR", "STEP_CODING_AGENT_SESSION_DIR",
 	// MothX's config folder ($MOTHX_DIR/settings.json)
 	"MOTHX_DIR",
 	// Kiro Crew's CLI search path adds $BUN_INSTALL/bin
@@ -104,6 +105,8 @@ var Vars = []string{
 	"DIMCODE_HOME",
 	// Mistral Vibe's folder (config.toml, skills, AGENTS.md), ~/.vibe without it
 	"VIBE_HOME",
+	// Bub's folder (config.yml, mcp.json), ~/.bub without it
+	"BUB_HOME",
 	// jcode's folder, ~/.jcode without it
 	"JCODE_HOME",
 	// OpenClaw: its config file, its state folder (openclaw.json in it), a
@@ -135,6 +138,9 @@ var Vars = []string{
 	"XDG_STATE_HOME",
 	// PI-Desktop's data folder, where Sessions reads its chat titles
 	"PI_DESKTOP_DATA_DIR",
+	// PI-Desktop's user-wide folder (~/.agents without it), its MCP
+	// servers and skills in it
+	"PI_DESKTOP_AGENTS_DIR",
 	// Mister Morph's config file
 	"MISTER_MORPH_CONFIG",
 	// T3 Code's base folder (its settings in userdata/)

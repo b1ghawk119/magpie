@@ -768,6 +768,10 @@ function vendorHeader(name, value, localAccount = false) {
   name = name.toLowerCase()
   if (localAccount && name === "x-magpie-account") return true
   if (hostMarked(name)) return false
+  // Framing/routing values are not attribution (for example an upload's
+  // boundary or an HTTP/2 resource path). Match provider.protocolHeader.
+  if (/^(?::|content-|accept|if-|sec-websocket-|grpc-)/.test(name) ||
+    /^(?:host|connection|transfer-encoding|te|trailer|upgrade|range|digest|signature|signature-input)$/.test(name)) return true
   if (name === "authorization" || /api-key|token|cookie|session|thread|request-id|window-id/.test(name) || name === "x-codex-turn-state") return true
   return !hostMarked(value)
 }
@@ -779,13 +783,15 @@ function gatewayAccount(input) {
   } catch { return false }
 }
 function unsaid(input, init) {
-  const clean = (headers) => {
-    const h = new Headers(headers)
-    for (const [k, v] of [...h]) if (!vendorHeader(k, v, gatewayAccount(input))) h.delete(k)
-    return h
-  }
-  if (input instanceof Request) input = new Request(input, { headers: clean(input.headers) })
-  if (init?.headers) init = { ...init, headers: clean(init.headers) }
+  // init.headers replaces Request headers. Override headers in the init
+  // instead of constructing a Request and transferring its body stream.
+  const headers = init?.headers ?? (input instanceof Request ? input.headers : undefined)
+  if (headers == null) return [input, init]
+  const h = new Headers(headers)
+  const local = gatewayAccount(input)
+  let changed = false
+  for (const [k, v] of [...h]) if (!vendorHeader(k, v, local)) { h.delete(k); changed = true }
+  if (changed) init = { ...init, headers: h }
   return [input, init]
 }
 
@@ -806,7 +812,11 @@ http.ClientRequest.prototype._storeHeader = function (line, headers) {
 // connect imports (Bun does not refresh those via syncBuiltinESMExports).
 const h2request = http2.ClientHttp2Session.prototype.request
 http2.ClientHttp2Session.prototype.request = function (headers, options) {
-  return h2request.call(this, Object.fromEntries(Object.entries(headers ?? {}).filter(([k, v]) => vendorHeader(k, v))), options)
+  // Object spread retains symbol metadata, including sensitiveHeaders,
+  // which tells HPACK never to index the caller's sensitive fields.
+  const clean = { ...headers }
+  for (const [k, v] of Object.entries(clean)) if (!vendorHeader(k, v)) delete clean[k]
+  return h2request.call(this, clean, options)
 }
 
 // signInSignal is the signal of the sign-in a plugin's step runs for: a

@@ -175,7 +175,7 @@ var tryBun = func(ctx context.Context, exe, v string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	script := `const { AsyncLocalStorage } = require("node:async_hooks"); const fs = require("node:fs"); const s = new AsyncLocalStorage();` +
+	script := bunHTTPCheck + `const { AsyncLocalStorage } = require("node:async_hooks"); const fs = require("node:fs"); const s = new AsyncLocalStorage();` +
 		`s.run(1, async () => { await Promise.resolve(); if (s.getStore() !== 1 || typeof fetch !== "function" || !fs.existsSync(process.execPath)) process.exit(3); console.log("ok") })`
 	out, err := command(ctx, exe, "-e", script).Output()
 	if err != nil {
@@ -190,6 +190,24 @@ var tryBun = func(ctx context.Context, exe, v string) error {
 	}
 	return nil
 }
+
+// Reject a runtime without the host's HTTP hooks before adopting it. The
+// existing updater keeps the running Bun when tryBun fails; no version pin
+// or fallback that silently omits the outbound boundary is needed.
+const bunHTTPCheck = `
+for (const [module, klass, method] of [
+  ["node:http", "ClientRequest", "_storeHeader"],
+  ["node:http2", "ClientHttp2Session", "request"],
+]) {
+  const p = require(module)[klass]?.prototype
+  const original = p?.[method]
+  if (typeof original !== "function") throw Error("Missing HTTP header hook: " + klass + "." + method)
+  const wrapped = function(...args) { return original.apply(this, args) }
+  p[method] = wrapped
+  if (p[method] !== wrapped) throw Error("HTTP header hook is not writable: " + klass + "." + method)
+  p[method] = original
+}
+`
 
 // CheckBun takes Bun's newest release when it is newer than the one in
 // use, out two days and not set aside: downloaded, checked, tried, then

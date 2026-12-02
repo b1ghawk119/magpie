@@ -593,7 +593,13 @@ The host's `unsaid` filters Magpie/HAPI attribution on outgoing fetch requests,
 including both Request objects and init headers. Node HTTP/HTTPS client header
 rendering and Bun's ClientHttp2Session request method use the same rule; using a
 named import cannot skip it. Authentication and opaque continuity headers are
-preserved. The `x-magpie-account` pin is retained on fetches to the configured
+preserved, as are HTTP/2 pseudoheaders, framing headers and symbol-keyed sensitive
+header metadata. Fetch headers are overridden through init only when needed,
+without taking ownership of the caller's Request body. The Bun updater checks
+the HTTP hook interfaces before adopting a new runtime, keeping the working
+runtime if the candidate lacks them. The fork release workflow reads the
+merged source's BunVersion instead of pinning a separate test runtime.
+The `x-magpie-account` pin is retained on fetches to the configured
 local gateway's `/v1/` API, which consumes it before forwarding to a vendor.
 Plugins still receive their internal request metadata before their hook runs.
 `TestPluginVendorIdentity` sends real requests to loopback servers through these

@@ -85,7 +85,9 @@ request with none omits User-Agent unless a clean custom value is configured.
 `MagpieUserAgent` remains readable for configuration compatibility: on a plain
 vendor it suppresses the other client's User-Agent rather than advertising
 Magpie. It does not suppress an identified Codex/Claude Code caller. Credentials
-and opaque continuity values are preserved. AWS signing covers the cleaned
+and opaque continuity values are preserved. Transport framing and representation
+headers keep their values, including multipart boundaries containing a product
+name; these are not client attribution. AWS signing covers the cleaned
 headers. No body, compaction or TLS behavior changes.
 
 `TestVendorIdentityPanelRequests`, `TestVendorIdentityFinalSend`, the existing

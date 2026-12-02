@@ -86,6 +86,8 @@ func TestHostHeadersFixedOriginatorIsFallback(t *testing.T) {
 		{"codex_cli_rs/0.159.2", "codex_cli_rs"},
 		{"claude-cli/2.2.1 (external, cli)", ""},
 		{"claude-cli/2.1.333 (external, sdk-ts)", ""},
+		{"codex_cli_rs/99.123.456 (FutureOS; arm64)", "codex_cli_rs"},
+		{"claude-cli/99.123.456 (external, sdk-ts)", ""},
 	} {
 		p := Provider{ID: "relay", Key: "k", Headers: map[string]string{
 			"User-Agent": "magpie/custom", "Originator": "codex-tui", "X-Hapi-Trace": "private",

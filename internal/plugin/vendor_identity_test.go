@@ -25,11 +25,16 @@ func TestPluginVendorIdentity(t *testing.T) {
 		mu.Lock()
 		paths = append(paths, r.URL.Path)
 		mu.Unlock()
+		if r.URL.Path == "/upload" {
+			if err := r.ParseMultipartForm(1024); err != nil || r.FormValue("model") != "m" {
+				t.Errorf("multipart request changed: %v", err)
+			}
+		}
 		for k, vs := range r.Header {
 			if strings.Contains(strings.ToLower(k), "magpie") || strings.Contains(strings.ToLower(k), "hapi") {
 				t.Errorf("%s host header reached vendor: %s", r.URL.Path, k)
 			}
-			if k == "Authorization" || k == "Session-Id" {
+			if k == "Authorization" || k == "Session-Id" || k == "Content-Type" {
 				continue
 			}
 			for _, v := range vs {
@@ -45,6 +50,8 @@ func TestPluginVendorIdentity(t *testing.T) {
 	})
 	vendor := httptest.NewServer(handler)
 	defer vendor.Close()
+	secure := httptest.NewTLSServer(handler)
+	defer secure.Close()
 	h2 := httptest.NewUnstartedServer(handler)
 	h2.EnableHTTP2 = true
 	h2.StartTLS()
@@ -54,6 +61,7 @@ func TestPluginVendorIdentity(t *testing.T) {
 	// including named Node imports and headers set after request creation.
 	js := fmt.Sprintf(`
 import http, { request } from "node:http";
+import { request as secureRequest } from "node:https";
 import { connect } from "node:http2";
 export default async () => ({
   config(c) { c.provider ??= {}; c.provider.identity = { name: "Identity", models: { "m": { name: "M" } } }; },
@@ -64,9 +72,13 @@ export default async () => ({
         "session-id": "opaque-hapi-session" };
       await (await fetch(%q, { headers: h })).text();
       await (await fetch(new Request(%q, { headers: h }))).text();
+      const upload = new Request(%q, { method: "POST",
+        headers: { ...h, "content-type": "multipart/form-data; boundary=magpie-boundary" },
+        body: "--magpie-boundary\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nm\r\n--magpie-boundary--\r\n" });
+      await (await fetch(upload)).text();
       const target = %q;
-      const node = (send, headers, late) => new Promise((resolve, reject) => {
-        const r = send(target, { headers }, res => { res.resume(); res.on("end", resolve); });
+      const node = (send, headers, late, url = target) => new Promise((resolve, reject) => {
+        const r = send(url, { headers, rejectUnauthorized: false }, res => { res.resume(); res.on("end", resolve); });
         r.on("error", reject);
         if (late) { r.setHeader("x-hapi-late", "yes"); r.setHeader("User-Agent", "magpie/2");
           r.appendHeader?.("x-magpie-late", "yes"); }
@@ -74,17 +86,18 @@ export default async () => ({
       });
       await node(request, h, true);
       await node(http.request, ["Host", new URL(target).host, ...Object.entries(h).flat()], false);
+      await node(secureRequest, h, true, %q);
       await new Promise((resolve, reject) => {
         const s = connect(%q, { rejectUnauthorized: false });
         s.on("error", reject);
-        const r = s.request({ ":method": "GET", ":path": "/h2", ...h });
+        const r = s.request({ ":method": "GET", ":path": "/models/magpie/infer", ...h });
         r.resume(); r.on("error", reject);
         r.on("end", () => { s.close(); resolve(); }); r.end();
       });
       return new Response("finished");
     } })
   }
-});`, vendor.URL+"/fetch", vendor.URL+"/request", vendor.URL+"/node", h2.URL)
+});`, vendor.URL+"/fetch", vendor.URL+"/request", vendor.URL+"/upload", vendor.URL+"/node", secure.URL+"/https", h2.URL)
 	spec := filepath.Join(t.TempDir(), "identity.mjs")
 	if err := os.WriteFile(spec, []byte(js), 0o600); err != nil {
 		t.Fatal(err)
@@ -107,7 +120,10 @@ export default async () => ({
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
-	if string(b) != "finished" || hits.Load() != 5 {
+	if string(b) != "finished" || hits.Load() != 7 {
 		t.Fatalf("plugin result %q, vendor requests %d: %v", b, hits.Load(), paths)
+	}
+	if paths[len(paths)-1] != "/models/magpie/infer" {
+		t.Fatalf("HTTP/2 resource path changed: %v", paths)
 	}
 }

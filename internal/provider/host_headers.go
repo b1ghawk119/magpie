@@ -66,7 +66,7 @@ func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 		}
 		// Credentials and opaque continuity identifiers aren't client
 		// attribution. Never rewrite their bytes based on a word match.
-		if name == "authorization" || strings.Contains(name, "api-key") ||
+		if protocolHeader(name) || name == "authorization" || strings.Contains(name, "api-key") ||
 			strings.Contains(name, "token") || strings.Contains(name, "cookie") ||
 			strings.Contains(name, "session") || strings.Contains(name, "thread") ||
 			strings.Contains(name, "request-id") || strings.Contains(name, "window-id") ||
@@ -104,6 +104,18 @@ func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 			}
 		}
 	}
+}
+
+// These values describe framing, routing or representation, not the sending
+// application. A multipart boundary or a resource name may contain any word.
+// Keep the equivalent rule in the plugin host's vendorHeader.
+func protocolHeader(name string) bool {
+	return strings.HasPrefix(name, ":") || strings.HasPrefix(name, "content-") ||
+		strings.HasPrefix(name, "accept") || strings.HasPrefix(name, "if-") ||
+		strings.HasPrefix(name, "sec-websocket-") || strings.HasPrefix(name, "grpc-") ||
+		name == "host" || name == "connection" || name == "transfer-encoding" ||
+		name == "te" || name == "trailer" || name == "upgrade" || name == "range" ||
+		name == "digest" || name == "signature" || name == "signature-input"
 }
 
 // Model list callers take single-valued headers, including an empty

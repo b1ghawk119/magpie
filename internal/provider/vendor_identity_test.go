@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -124,6 +125,38 @@ func TestVendorIdentityFinalSend(t *testing.T) {
 	req.Header.Set("X-Magpie-New-Feature", "yes")
 	req.Header.Set("X-Client-Name", "HAPI")
 	req.Header.Set("Authorization", "Bearer opaque-hapi-key")
+	res, err := (Provider{ID: "relay"}).Do(http.DefaultClient, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+}
+
+func TestVendorIdentityKeepsUploadFraming(t *testing.T) {
+	var body strings.Builder
+	form := multipart.NewWriter(&body)
+	if err := form.SetBoundary("magpie-hapi-upload-boundary"); err != nil {
+		t.Fatal(err)
+	}
+	if err := form.WriteField("model", "model"); err != nil {
+		t.Fatal(err)
+	}
+	form.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := r.ParseMultipartForm(1024); err != nil {
+			t.Errorf("upload framing lost: %v", err)
+		}
+		if r.FormValue("model") != "model" {
+			t.Error("upload body lost")
+		}
+		if r.Header.Get("X-Client-Name") != "" {
+			t.Error("host attribution was retained")
+		}
+	}))
+	defer srv.Close()
+	req, _ := http.NewRequest("POST", srv.URL, strings.NewReader(body.String()))
+	req.Header.Set("Content-Type", form.FormDataContentType())
+	req.Header.Set("X-Client-Name", "magpie")
 	res, err := (Provider{ID: "relay"}).Do(http.DefaultClient, req)
 	if err != nil {
 		t.Fatal(err)

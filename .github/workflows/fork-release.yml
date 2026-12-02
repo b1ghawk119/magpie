@@ -41,11 +41,28 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - id: bun
+        name: Read the merged source's supported Bun
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          source = Path("internal/plugin/bun.go").read_text()
+          versions = re.findall(r'^const BunVersion = "(\d+\.\d+\.\d+)"$', source, re.M)
+          if len(versions) != 1:
+              raise SystemExit("Cannot determine the merged source's BunVersion")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"version={versions[0]}", file=output)
+          PY
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.4.2
+          bun-version: ${{ steps.bun.outputs.version }}
+      - name: Require the requested Bun for plugin tests
+        env:
+          EXPECTED_BUN: ${{ steps.bun.outputs.version }}
+        run: test "$(bun --version)" = "$EXPECTED_BUN"
       - run: go test -race -tags nogui ./internal/gateway -run 'TestHapi|TestRouteAudit|TestNativeCompaction|TestCrossProvider|TestForeignCompaction|TestCodexAsSent|TestFromCodex|TestClaudeCodeInsideAnApp|TestUserAgent|TestPluginSendsWithAKeyOff'
-      - run: go test -race -tags nogui ./internal/provider ./internal/plugin -run 'TestVendorIdentity|TestPluginVendorIdentity|TestHostHeaders|TestSignPassesClientHeaders|TestBedrockSignMatchesBotocore|TestMantleListSigned|TestMinBunIsBunVersion'
+      - run: go test -race -tags nogui ./internal/provider ./internal/plugin -run 'TestVendorIdentity|TestPluginVendor|TestHostHeaders|TestSignPassesClientHeaders|TestBedrockSignMatchesBotocore|TestMantleListSigned|TestMinBunIsBunVersion|TestBunHTTP|TestTryBunOnRealBun|TestCheckBunSetsAsideOneThatFailsItsTry|TestHostFallsBackWhenTheNewBunDies'
       - run: go test -tags nogui ./internal/update -run 'TestAttestation|TestDownloadRefusedWithoutAttestation|TestImageIsTheReleasesOwnTag|TestEmbeddedKey|TestForkRevision'
       - name: Verify native checkpoint route details on the merged release
         run: |

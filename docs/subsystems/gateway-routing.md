@@ -1,5 +1,8 @@
 # Gateway routing and fallback
 
+The desktop fork's cross-provider checkpoint recovery is documented in the [fork guide](../../fork/README.zh-CN.md). A known unreadable checkpoint can be retried with a bounded local transcript excerpt even when its writer is unavailable. [Recovery implementation](../../internal/gateway/checkpoint_offline.go)
+
+
 The gateway is magpie's local LLM endpoint (`127.0.0.1:3425` by default). It
 serves Chat Completions, Responses, Anthropic Messages and Gemini. It finds
 the provider, key or account and model for each request. When the upstream
@@ -76,6 +79,43 @@ off goes through `agent.Reseat`, and a request still naming a group of one
 goes to its model (`AutoStandIn`); a group of one that one of the user's
 holds keeps it on until taken out (`foundHeld`, as `SetAutoGroups` does;
 `TestAutoGroupsOfOne`).
+
+## HAPI-hosted agents (downstream)
+
+HAPI initializes Codex app-server as `hapi`, which Codex uses for both its
+User-Agent and originator. `hapiCodex` requires that host name and Codex's
+turn headers, then enables the same routing, Responses shaping and upstream
+header forwarding as a standalone Codex. Usage and routing show `codex`.
+On the vendor-facing copy, `vendorAgentHeaders` restores the interactive
+Codex TUI identity (`codex-tui` in originator and both User-Agent product
+tokens), keeping the incoming engine version, platform and terminal.
+This shape was captured from the local Codex TUI; `codex exec` was separately
+observed as `codex_exec`. Existing non-HAPI entry points stay unchanged.
+Claude Code launched through HAPI retains its `claude-cli/… (external,
+sdk-ts)` User-Agent and follows the existing Claude path. A `magpie-hapi`
+token resolves to the identified engine; an unrelated explicit agent token
+keeps its original attribution. A HAPI name alone proves neither engine.
+`TestHapiAgentIdentity`, `TestHapiCodexForwarding` and
+`TestHapiClaudeForwarding` cover identity, as-sent requests, Claude model tiers
+and helper calls. Historical usage records keep the names originally recorded.
+`Provider.withoutHostHeaders` removes host attribution from these engines'
+outgoing headers after client/custom overrides and before AWS signing;
+the identified engine's User-Agent and originator take precedence over
+fixed provider values. A shared provider's `codex-tui` override therefore
+cannot mislabel `codex_exec` or Claude Code. `WithEngineIdentity` carries
+the identity to auxiliary APIs through the caller context, and `stampUA`
+uses it for image, embedding and other native API requests.
+Credentials and opaque continuity values stay intact. Other agents keep
+their existing User-Agent policy. Remote-magpie and provider-plugin
+communication retains its internal header protocol. HTTP turns, unary
+and trigger compaction, encrypted-reasoning recovery and WebSocket handshakes
+are covered by `TestHapiEgress*`; provider-level tests cover custom-header
+reintroduction. Tool definitions and request bodies are outside this change,
+including host names present in instructions or conversation content.
+
+## Cross-provider native checkpoints (downstream)
+
+A main conversation explicitly routed away from its checkpoint writer tries the available Responses carriers in its chosen route with the original item. An explicit destination with a ready native carrier can be used even when the old writer is a configured fallback. A routing group retains its known writer when available. Generation still follows the provider's native compaction setting. If the destination rejects the encrypted item before client output, the gateway first retries without removable reasoning seals, then looks for matching local history. Without a local excerpt it can ask the recorded writer for a text summary of that checkpoint alone under normal model and account authorization. When neither recovery succeeds, an ordinary turn with a known writer can continue with visible messages and an explicit history gap. Route details name the writer of the latest known input checkpoint. A successful final attempt identifies the responding provider and whether it used the native item, a local excerpt, an exported summary or only visible history. See `internal/gateway/checkpoint_transfer.go` and `TestCrossProviderUsesWriterSummaryAfterRejection`.
 
 ## Responsibilities and sources of truth
 

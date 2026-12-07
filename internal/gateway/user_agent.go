@@ -52,6 +52,13 @@ func stampUA(ctx context.Context, p provider.Provider, h http.Header) {
 	if p.Account != nil || p.IsRemoteMagpie() {
 		return
 	}
+	if ua, originator := provider.EngineIdentity(ctx); ua != "" && !p.OwnClient() {
+		h.Set("User-Agent", ua)
+		if originator != "" {
+			h.Set("Originator", originator)
+		}
+		return
+	}
 	h.Set("User-Agent", userAgentFor(p, callerUA(ctx)))
 }
 

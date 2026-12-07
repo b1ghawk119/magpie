@@ -43,6 +43,35 @@ func TestHostHeadersRemovedAfterOverrides(t *testing.T) {
 	}
 }
 
+func TestHostHeadersConversationTemplates(t *testing.T) {
+	p := Provider{ID: "relay", Key: "k", Headers: map[string]string{
+		"X-Route": "s=${sessionId};t=${threadId}", "X-Trace": "${threadId}",
+		"X-Route-Leak": "magpie ${sessionId}", "User-Agent": "${sessionId}",
+		"X-Client-Name": "${threadId}", "X-Hapi-Route": "${sessionId}",
+	}}
+	ctx := WithConversation(context.Background(), Conversation{Session: "opaque-magpie-id", Thread: "opaque-hapi-id"})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Route") != "s=opaque-magpie-id;t=opaque-hapi-id" || r.Header.Get("X-Trace") != "opaque-hapi-id" {
+			t.Errorf("lost opaque routing values: %v", r.Header)
+		}
+		for _, k := range []string{"X-Route-Leak", "User-Agent", "X-Client-Name", "X-Hapi-Route"} {
+			if r.Header.Get(k) != "" {
+				t.Errorf("%s sent host attribution: %q", k, r.Header.Get(k))
+			}
+		}
+	}))
+	defer srv.Close()
+	req, _ := http.NewRequestWithContext(ctx, "POST", srv.URL, nil)
+	if err := p.Sign(ctx, req, Responses, nil); err != nil {
+		t.Fatal(err)
+	}
+	res, err := p.Do(http.DefaultClient, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+}
+
 func TestHostHeadersInternalRelay(t *testing.T) {
 	for _, remote := range []bool{false, true} {
 		p := Provider{ID: "relay", Key: "k"}

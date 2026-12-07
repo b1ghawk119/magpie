@@ -64,6 +64,7 @@ Magpie/HAPI 的归属标识。插件宿主的 fetch、Node HTTP/HTTPS 和 HTTP/2
 
 清理覆盖请求头名称及归属值，包括 User-Agent、Originator、Via、Referer、X-Title、
 X-Magpie-* 和 X-Hapi-*。认证值和不透明的会话、线程、轮次标识不按词匹配改写。
+自定义路由头中用 `${sessionId}`、`${threadId}` 等占位符传递的标识也保留；模板里明确写出的归属标识仍会清理。
 原生压缩项、聊天正文、提示词和工具定义不因这项改动改变；TLS 和其他网络实现也不改变。
 插件直接操作原始 socket、启动外部程序或自行实现网络协议不属于宿主 HTTP 接口的控制范围。
 请求头清理不能证明第三方无法从正文或传输行为辨认中转。

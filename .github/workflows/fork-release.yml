@@ -66,7 +66,7 @@ jobs:
         run: go test -race -tags nogui ./internal/gateway -run 'TestT3ClaudeKeyOnlyWithClaudeCode|Test.*FirstToken|TestLastOneSlow|TestGroupsLastMemberSlow|TestGroupSlowLast|TestPassErrors|TestMaxConcurrency|TestProviderConcurrency|TestPluginToldTheSession|TestPluginSessionEdges'
       - name: Verify Codex background sync callback lifetime
         run: go test -race -tags nogui ./internal/agent -run '^Test(CodexOpenThreadsMoveBeforeAppServerEnds|CodexTakeoverThreadComesBackOnceQuiet|CodexOpenThreadFollowsMagpieOnceLetGo)$' -count=20
-      - run: go test -race -tags nogui ./internal/provider ./internal/plugin -run 'TestVendorIdentity|TestPluginVendor|TestHostHeaders|TestSignPassesClientHeaders|TestBedrockSignMatchesBotocore|TestMantleListSigned|TestMinBunIsBunVersion|TestBunHTTP|TestTryBunOnRealBun|TestCheckBunSetsAsideOneThatFailsItsTry|TestHostFallsBackWhenTheNewBunDies'
+      - run: go test -race -tags nogui ./internal/provider ./internal/plugin -run 'TestVendorIdentity|TestPluginVendor|TestHostHeaders|TestHeadersTakeTheConversation|TestSignPassesClientHeaders|TestBedrockSignMatchesBotocore|TestMantleListSigned|TestMinBunIsBunVersion|TestBunHTTP|TestTryBunOnRealBun|TestCheckBunSetsAsideOneThatFailsItsTry|TestHostFallsBackWhenTheNewBunDies'
       - run: go test -tags nogui ./internal/update -run 'TestAttestation|TestDownloadRefusedWithoutAttestation|TestImageIsTheReleasesOwnTag|TestEmbeddedKey|TestForkRevision'
       - name: Verify native checkpoint route details on the merged release
         run: |

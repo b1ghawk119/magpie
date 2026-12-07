@@ -58,6 +58,7 @@ func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 			h.Set("Originator", originator)
 		}
 	}
+headers:
 	for k, vs := range h {
 		name := strings.ToLower(k)
 		if hostName(name) {
@@ -79,6 +80,17 @@ func (p Provider) withoutHostHeaders(ctx context.Context, h http.Header) {
 		}
 		if !marked {
 			continue
+		}
+		// A user-defined routing header may embed opaque conversation IDs
+		// in a name such as X-Route. Judge its literal template, not the
+		// expanded IDs, while still cleaning explicit client attribution.
+		if name != "user-agent" && name != "originator" && name != "via" &&
+			!strings.Contains(name, "referer") && !strings.Contains(name, "client") && name != "x-title" {
+			for key, template := range p.headersFor(p.modelOf(ctx)) {
+				if strings.EqualFold(key, k) && placeheld(template) && !hostName(template) {
+					continue headers
+				}
+			}
 		}
 		delete(h, k)
 		if name == "user-agent" || name == "originator" {

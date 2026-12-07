@@ -51,6 +51,14 @@ func newBiliDistro(t *testing.T) *biliDistroFake {
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake distro runs sh")
 	}
+	utilities := map[string]string{}
+	for _, name := range []string{"awk", "cat", "chmod", "cp", "grep", "head", "mkdir", "paste", "sed", "tail", "tr"} {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		utilities[name] = path
+	}
 	sandbox(t)
 	root := t.TempDir()
 	home := filepath.Join(root, "home", "me")
@@ -61,6 +69,14 @@ func newBiliDistro(t *testing.T) *biliDistroFake {
 		"Ubuntu-24.04": "home:/home/me\ndir:.claude\ndir:.pi\ndir:.hermes\nbin:claude " + wslClaudeBin + "\n",
 	}, map[string]string{"Ubuntu-24.04": root}))
 	f := &biliDistroFake{home: home, sys: t.TempDir(), ran: &sync.Map{}}
+	// The fake distro's missing npm must not resolve to the host's npm.
+	// Give its shell just the utilities these scripts use, without profiles.
+	for name, path := range utilities {
+		if err := os.Symlink(path, filepath.Join(f.sys, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testenv.Program(t, filepath.Join(f.sys, "bash"), "#!/bin/sh\nexec /bin/bash --noprofile --norc \"$@\"\n")
 	f.bili = &fakeBili{t: t, h: home, on: map[string]bool{}, last: map[string]string{}, proxy: "http://127.0.0.1:18787/bili/"}
 	testenv.Program(t, filepath.Join(f.sys, "node"), "#!/bin/sh\n[ -s \"$HOME/.fake-node\" ] || exit 127\ncat \"$HOME/.fake-node\"\n")
 	testenv.Program(t, filepath.Join(f.sys, "npm"), `#!/bin/sh
@@ -87,7 +103,7 @@ mkdir -p "$p/bin" && cp "$HOME/.fake-bili-src" "$p/bin/bili" && chmod +x "$p/bin
 		runs := filepath.Join(home, ".fake-bili-runs")
 		os.Remove(runs)
 		cmd := exec.Command("/bin/sh", "-c", args[5])
-		cmd.Env = []string{"HOME=" + home, "PATH=" + f.sys + ":/usr/bin:/bin"}
+		cmd.Env = []string{"HOME=" + home, "PATH=" + f.sys}
 		out, err := cmd.CombinedOutput()
 		b, _ := os.ReadFile(runs)
 		for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {

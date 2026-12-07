@@ -3987,10 +3987,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	if sealedTask {
 		cands, pl = s.sealedReaders(cands, pl, sealers)
 	}
-	// a compaction a provider set to compact natively sealed goes only to
-	// the key or account that sealed it, or is refused saying so: never
-	// to another, to be refused, dropped or summarised (#1099). Codex's
-	// trigger goes only where it can be asked as Codex sent it.
+	// Keep a native compaction with its writer when available. An explicitly
+	// selected Responses route can try it elsewhere, including after a key
+	// replacement at the same provider. Codex's trigger needs a native wire.
 	var checkpoint *checkpointWriter
 	if from == provider.Responses {
 		if cp, ok := checkpointOf(body); ok {
@@ -3999,7 +3998,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			// Conversation continuations may cross native Responses routes. Preserve the
 			// known reader if this route includes it; otherwise try the selected route.
 			exporting, _ := r.Context().Value(exporterOnly{}).(bool)
-			if !exporting && !compactionAside(call.Kind, asked) && p.ID != cp.Provider {
+			if !exporting && !compactionAside(call.Kind, asked) &&
+				(p.ID != cp.Provider || !left && (isGroup || namedProvider(r, asked))) {
 				// An explicit provider switch wins even if its configured fallbacks
 				// contain the writer. A group keeps the writer when available.
 				if !left || !isGroup && slices.ContainsFunc(cands, func(c candidate) bool { return c.p.ID == p.ID && s.carriesCompaction(c.p, c.model) }) {

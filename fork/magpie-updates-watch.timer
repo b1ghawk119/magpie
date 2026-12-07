@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch the Magpie fork update schedule
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+Unit=magpie-updates-watch.service
+
+[Install]
+WantedBy=timers.target

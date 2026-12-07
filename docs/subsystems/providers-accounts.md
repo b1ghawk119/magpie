@@ -76,6 +76,32 @@ period under it (`settings.UsageBound`, *Merge into…* on the card's menu;
 [GUI shell](gui-shell.md)). That is display only: each provider routes,
 holds keys, alerts and keeps its history as before.
 
+## Fork outbound header policy
+
+[`host_headers.go`](../../internal/provider/host_headers.go) removes Magpie/HAPI
+attribution from ordinary vendor requests after custom/pass-through headers and
+before signing. `Provider.Do` also cleans requests that bypass `Sign`. Model
+lists, balance queries/probes and key billing readers use the same policy on
+their independent paths. Catalog vendor lists and public vendor model metadata
+omit a default branded User-Agent. Public catalog downloads, software updates
+and internal remote-magpie requests retain their separate protocols.
+
+An identified Codex or Claude Code retains its actual engine identity; an
+explicit panel client test supplies that identity before signing. A background
+request with none omits User-Agent unless a clean custom value is configured.
+`MagpieUserAgent` remains readable for configuration compatibility: on a plain
+vendor it suppresses the other client's User-Agent rather than advertising
+Magpie. It does not suppress an identified Codex/Claude Code caller. Credentials
+and opaque continuity values are preserved. Transport framing and representation
+headers keep their values, including multipart boundaries containing a product
+name; these are not client attribution. AWS signing covers the cleaned
+headers. No body, compaction or TLS behavior changes.
+
+`TestVendorIdentityPanelRequests`, `TestVendorIdentityFinalSend`, the existing
+`TestHostHeaders*`, `TestHapiEgress*` and signing tests cover these boundaries
+using local vendors. Plugin HTTP egress is owned by the
+[plugin subsystem](provider-plugins.md).
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |

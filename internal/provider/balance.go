@@ -1856,6 +1856,7 @@ func balanceAsk(ctx context.Context, p Provider, src balanceSource, u, method st
 		}
 	}
 	req.Header.Set("Accept", "application/json")
+	p.withoutHostHeaders(ctx, req.Header)
 	if err := balanceReadLimits.take(ctx, req.URL.String()); err != nil {
 		return nil, err
 	}

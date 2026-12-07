@@ -147,6 +147,7 @@ func (p Provider) azureModels(ctx context.Context) ([]catalog.Model, string, err
 		headers[k] = v
 	}
 	var errs []string
+	headers = p.managementHeaders(ctx, headers)
 	for _, u := range []string{root + "/deployments?api-version=" + azureDeploymentsVersion, base + "/models"} {
 		ms, err := catalog.FetchURL(ctx, u, "", false, headers)
 		if err == nil {

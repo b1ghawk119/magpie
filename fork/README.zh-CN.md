@@ -30,6 +30,8 @@
 
 `main` 维护 fork 改动。每个上游版本对应一个独立合并后的源码提交，发布 tag 指向该提交。`fork-sync.yml` 每 15 分钟检查上游已经发布的 Releases。构建任务在指定上游 tag 上通过 `git apply --3way` 合入 fork 相对基线的改动。冲突或验证失败将停止该版本的发布，上一份已发布安装包继续可用。维护者在 `main` 解决冲突后，可以手动运行 `fork-release.yml` 并传入对应的上游 tag。
 
+当前补丁基线为上游 `v0.1.5874`（`5850ca2f`）。升级基线时先在 `main` 合并上游，逐处保留上述定制，再更新 `fork/prepare.sh` 中的基线提交。发布验证同时覆盖 HAPI 身份、压缩接续、请求头清理、错误透传、并发，以及上游的首字超时与 T3 Code 识别。
+
 Windows 自更新需要 `.exe`，Mac 自更新需要 `.zip`，首次安装用 `.dmg`。CI 生成 `SHA256SUMS`，用本仓库的 Ed25519 私钥签名，并生成 GitHub 构建来源证明。更新通道的指针在 `update-feed` 分支。仓库设置中的 `FORK_UPDATE_SIGNING_KEY` 是后续版本的签名凭证，客户端内置公钥在 `internal/update/signed.go`。
 
 ## HAPI 托管的 Agent 与更新监测

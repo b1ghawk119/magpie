@@ -114,9 +114,8 @@ func TestNativeCompactionRefusalGoesBack(t *testing.T) {
 	}
 }
 
-// A compaction one key sealed never goes to another provider, which would
-// refuse it, nor goes without it: the request is answered an error saying
-// why. The writer, asked again, still reads it.
+// An explicitly selected Responses provider gets the original compaction.
+// If it can read it, no recovery call is needed. The writer still reads it too.
 func TestNativeCompactionCrossesResponsesProviders(t *testing.T) {
 	f := &fake{t: t, reply: nativeSealedReply("gAAAAB-sealed-by-a")}
 	setup(t, provider.Responses, f)
@@ -205,9 +204,8 @@ func TestNativeCompactionCopilot(t *testing.T) {
 
 // #2271 (JasonBuildAI): a native compaction its provider couldn't answer,
 // sealed by the fallback it went to, whose own native compaction is off,
-// is that fallback's to read: it is recorded as the writer, the next turn
-// carrying it goes there as it is, and a provider that can't read it is
-// never sent it, nor asked without it, but answered why.
+// records that fallback as its writer. An explicit switch still tries the
+// selected Responses provider, even when its native generation is off.
 func TestNativeCompactionFallbackSealStaysWithItsWriter(t *testing.T) {
 	noRests()
 	t.Cleanup(noRests)
@@ -507,7 +505,7 @@ func TestNativeCompactionWriterGoneSaysWhy(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			[]string{"set not to serve gpt-5.5 (Model settings)", "let me@example.com serve gpt-5.5 again"},
+			[]string{"set not to serve gpt-5.5: its own list of models leaves it out", "in Providers, click the model count on me@example.com's row, tick gpt-5.5 and Save, or choose All models"},
 			[]string{"no longer signed in", "switched off in magpie", "paused"}},
 		{"signed out", "gone@example.com", func(t *testing.T) {},
 			[]string{"gone@example.com is no longer signed in to magpie", "sign in to gone@example.com again"},
@@ -523,7 +521,7 @@ func TestNativeCompactionWriterGoneSaysWhy(t *testing.T) {
 			if tried, _ := b.seen(); code != 400 || tried != "" {
 				t.Fatalf("%d tried %q: %s", code, tried, body)
 			}
-			for _, want := range append(c.want, "compacted natively by codex@"+c.writer, "sealed (encrypted) to that account", "start a new conversation", "Native compaction is off for codex now") {
+			for _, want := range append(c.want, "compacted natively by "+provider.RestShown("codex@"+c.writer), c.writer, "sealed (encrypted) to that account", "start a new conversation", "Native compaction is off for codex now") {
 				if !strings.Contains(body, want) {
 					t.Errorf("no %q in %s", want, body)
 				}
@@ -701,7 +699,7 @@ func TestNativeCompactionCompactJudgesItsWriter(t *testing.T) {
 		if code != 400 || seen != "" {
 			t.Fatalf("%d, the backend saw %q: %s", code, seen, body)
 		}
-		for _, want := range []string{"compacted natively by codex@gone@example.com", "gone@example.com is no longer signed in to magpie", "sign in to gone@example.com again"} {
+		for _, want := range []string{"compacted natively by " + provider.RestShown("codex@gone@example.com"), "gone@example.com is no longer signed in to magpie", "sign in to gone@example.com again"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("no %q in %s", want, body)
 			}

@@ -68,7 +68,7 @@ export default async () => ({
   auth: { provider: "identity", methods: [{ type: "api", label: "Key" }],
     loader: async () => ({ apiKey: "dummy", async fetch() {
       const h = { "user-agent": "magpie/1", "originator": "hapi", "x-magpie-future": "yes",
-        "x-hapi-trace": "yes", "via": "1.1 magpie", "authorization": "Bearer opaque-magpie-key",
+        "x-magpie-parent-subagent": "parent-thread", "x-hapi-trace": "yes", "via": "1.1 magpie", "authorization": "Bearer opaque-magpie-key",
         "session-id": "opaque-hapi-session" };
       await (await fetch(%q, { headers: h })).text();
       await (await fetch(new Request(%q, { headers: h }))).text();

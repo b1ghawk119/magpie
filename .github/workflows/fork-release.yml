@@ -62,6 +62,8 @@ jobs:
           EXPECTED_BUN: ${{ steps.bun.outputs.version }}
         run: test "$(bun --version)" = "$EXPECTED_BUN"
       - run: go test -race -tags nogui ./internal/gateway -run 'TestHapi|TestRouteAudit|TestNativeCompaction|TestCrossProvider|TestForeignCompaction|TestCodexAsSent|TestFromCodex|TestClaudeCodeInsideAnApp|TestUserAgent|TestPluginSendsWithAKeyOff'
+      - name: Verify routing behavior across the upstream merge
+        run: go test -race -tags nogui ./internal/gateway -run 'TestT3ClaudeKeyOnlyWithClaudeCode|Test.*FirstToken|TestLastOneSlow|TestGroupsLastMemberSlow|TestGroupSlowLast|TestPassErrors|TestMaxConcurrency|TestProviderConcurrency|TestPluginToldTheSession|TestPluginSessionEdges'
       - run: go test -race -tags nogui ./internal/provider ./internal/plugin -run 'TestVendorIdentity|TestPluginVendor|TestHostHeaders|TestSignPassesClientHeaders|TestBedrockSignMatchesBotocore|TestMantleListSigned|TestMinBunIsBunVersion|TestBunHTTP|TestTryBunOnRealBun|TestCheckBunSetsAsideOneThatFailsItsTry|TestHostFallsBackWhenTheNewBunDies'
       - run: go test -tags nogui ./internal/update -run 'TestAttestation|TestDownloadRefusedWithoutAttestation|TestImageIsTheReleasesOwnTag|TestEmbeddedKey|TestForkRevision'
       - name: Verify native checkpoint route details on the merged release
@@ -165,15 +167,29 @@ jobs:
         run: make app VERSION="$VERSION"
 
       - name: Sign magpie.app
+        # Use the selected source's Apple Events entitlement for agent/MCP
+        # children too. Older upstream versions may have no entitlement file.
         run: |
+          ENT=build/darwin/magpie.entitlements
+          ENT_FLAGS=
+          [ -f "$ENT" ] && ENT_FLAGS="--entitlements $ENT"
           if [ -n "$IDENTITY" ]; then
             . "$RUNNER_TEMP/sign.sh"
-            sign --force --options runtime --timestamp --sign "$IDENTITY" magpie.app
+            sign --force --options runtime --timestamp $ENT_FLAGS --sign "$IDENTITY" magpie.app
           else
-            codesign --force --sign - magpie.app
+            codesign --force $ENT_FLAGS --sign - magpie.app
           fi
           codesign --verify --strict --verbose=2 magpie.app
           codesign -dv --verbose=2 magpie.app 2>&1 | grep -E 'Authority|TeamIdentifier|flags|Identifier'
+          if [ -f "$ENT" ]; then
+            want=$(plutil -convert json -o - "$ENT")
+            got=$(codesign -d --entitlements - --xml magpie.app 2>/dev/null | plutil -convert json -o - - 2>/dev/null) || got=none
+            echo "Entitlements: $got"
+            if [ "$want" != "$got" ]; then
+              echo "::error::magpie.app is signed with entitlements $got, not $ENT's $want"
+              exit 1
+            fi
+          fi
 
       - name: Build dmg
         run: |

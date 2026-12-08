@@ -110,6 +110,9 @@ func newKeyedTavily(t *testing.T, answers map[string]int) *keyedTavily {
 		key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/usage" {
+			if ua := strings.ToLower(r.Header.Get("User-Agent")); strings.Contains(ua, "magpie") || strings.Contains(ua, "hapi") {
+				t.Errorf("usage request exposes User-Agent %q", ua)
+			}
 			f.mu.Lock()
 			b, ok := f.usage[key]
 			f.mu.Unlock()

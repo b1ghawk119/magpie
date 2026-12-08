@@ -691,6 +691,10 @@ without taking ownership of the caller's Request body. The Bun updater checks
 the HTTP hook interfaces before adopting a new runtime, keeping the working
 runtime if the candidate lacks them. The fork release workflow reads the
 merged source's BunVersion instead of pinning a separate test runtime.
+Bun's native WebSocket constructor has a separate handshake path: its options
+headers pass through `unsaid` too, preserving protocols, authentication and
+the caller's options. `TestPluginVendorIdentity` exercises that handshake
+against a real loopback WebSocket server in addition to the HTTP APIs.
 The `x-magpie-account` pin is retained on fetches to the configured
 local gateway's `/v1/` API, which consumes it before forwarding to a vendor.
 Plugins still receive their internal request metadata before their hook runs.

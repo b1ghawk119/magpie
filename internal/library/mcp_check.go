@@ -136,8 +136,15 @@ func checkTransport() http.RoundTripper {
 type viaRemoteMagpie struct{ next http.RoundTripper }
 
 func (t viaRemoteMagpie) RoundTrip(r *http.Request) (*http.Response, error) {
-	if strings.HasSuffix(strings.TrimRight(r.URL.Path, "/"), gateway.HubMCPAll) {
+	routerRoot := strings.HasSuffix(strings.TrimRight(r.URL.Path, "/"), gateway.HubMCPAll)
+	if routerRoot {
 		r = r.WithContext(provider.ViaRemoteMagpieAt(r.Context(), r.URL))
+	}
+	if !routerRoot && !strings.Contains(r.URL.Path, gateway.HubMCPAll+"/") {
+		// Covers POST, event streams, session teardown and headers added
+		// from tool arguments. Preserve the caller's stored header map.
+		r = r.Clone(r.Context())
+		provider.ClearHostIdentity(r.Header)
 	}
 	return t.next.RoundTrip(r)
 }
@@ -418,7 +425,7 @@ func initParamsAt(v string) map[string]any {
 	return map[string]any{
 		"protocolVersion": v,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "magpie", "version": gateway.Version},
+		"clientInfo":      clientInfo(),
 	}
 }
 

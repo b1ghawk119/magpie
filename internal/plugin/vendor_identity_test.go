@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 )
 
 func TestPluginVendorIdentity(t *testing.T) {
@@ -45,6 +47,18 @@ func TestPluginVendorIdentity(t *testing.T) {
 		}
 		if r.Header.Get("Authorization") != "Bearer opaque-magpie-key" || r.Header.Get("Session-Id") != "opaque-hapi-session" {
 			t.Error("lost credential or continuity header")
+		}
+		if r.URL.Path == "/socket" {
+			c, err := websocket.Accept(w, r, nil)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer c.CloseNow()
+			if err := c.Write(r.Context(), websocket.MessageText, []byte("ok")); err != nil {
+				t.Error(err)
+			}
+			return
 		}
 		io.WriteString(w, "ok")
 	})
@@ -94,10 +108,16 @@ export default async () => ({
         r.resume(); r.on("error", reject);
         r.on("end", () => { s.close(); resolve(); }); r.end();
       });
+      await new Promise((resolve, reject) => {
+        const s = new WebSocket(%q, { headers: h });
+        s.onerror = reject;
+        s.onmessage = e => { s.close(); e.data === "ok" ? resolve() : reject(new Error("bad socket reply")); };
+      });
       return new Response("finished");
     } })
   }
-});`, vendor.URL+"/fetch", vendor.URL+"/request", vendor.URL+"/upload", vendor.URL+"/node", secure.URL+"/https", h2.URL)
+});`, vendor.URL+"/fetch", vendor.URL+"/request", vendor.URL+"/upload", vendor.URL+"/node", secure.URL+"/https", h2.URL,
+		"ws"+strings.TrimPrefix(vendor.URL, "http")+"/socket")
 	spec := filepath.Join(t.TempDir(), "identity.mjs")
 	if err := os.WriteFile(spec, []byte(js), 0o600); err != nil {
 		t.Fatal(err)
@@ -120,10 +140,12 @@ export default async () => ({
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
-	if string(b) != "finished" || hits.Load() != 7 {
+	mu.Lock()
+	defer mu.Unlock()
+	if string(b) != "finished" || hits.Load() != 8 {
 		t.Fatalf("plugin result %q, vendor requests %d: %v", b, hits.Load(), paths)
 	}
-	if paths[len(paths)-1] != "/models/magpie/infer" {
+	if paths[len(paths)-2] != "/models/magpie/infer" {
 		t.Fatalf("HTTP/2 resource path changed: %v", paths)
 	}
 }

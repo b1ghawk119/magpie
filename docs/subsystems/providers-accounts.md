@@ -95,7 +95,20 @@ Magpie. It does not suppress an identified Codex/Claude Code caller. Credentials
 and opaque continuity values are preserved. Transport framing and representation
 headers keep their values, including multipart boundaries containing a product
 name; these are not client attribution. AWS signing covers the cleaned
-headers. No body, compaction or TLS behavior changes.
+headers. Existing credentials, conversation identifiers, encrypted compaction
+items and TLS behavior are not rewritten.
+
+Vendor site icons and panel status discovery omit User-Agent as well.
+Auxiliary calls generate neutral `session-`/`probe-` identifiers; existing
+caller identifiers remain unchanged. New ChatGPT API dynamic registrations
+use the display name `API client`, while an existing registration keeps its
+issued client id. Gateway Codex backend forwarding, its background model list
+and its quit relay clean their shared header copy separately from `Sign`.
+Generated GLM search and speech initialization metadata, routing-draft
+instructions, fallback summary preambles and new synthetic response ids
+omit the host name. User prompts, tool definitions and old history are kept.
+GLM search MCP calls and session teardown, and Tavily's usage query, use
+the auxiliary header cleaner as they do not go through `Provider.Sign`.
 
 `TestVendorIdentityPanelRequests`, `TestVendorIdentityFinalSend`, the existing
 `TestHostHeaders*`, `TestHapiEgress*` and signing tests cover these boundaries

@@ -864,6 +864,20 @@ function unsaid(input, init) {
   return [input, init]
 }
 
+// Bun's native WebSocket accepts handshake headers in its options object.
+// It does not pass through fetch or node:http's ClientRequest.
+const vendorWebSocket = globalThis.WebSocket
+if (vendorWebSocket) globalThis.WebSocket = new Proxy(vendorWebSocket, {
+  construct(target, args, newTarget) {
+    const options = args[1]
+    if (options && !Array.isArray(options) && typeof options === "object" && options.headers) {
+      const [, clean] = unsaid(args[0], options)
+      args = [args[0], clean, ...args.slice(2)]
+    }
+    return Reflect.construct(target, args, newTarget)
+  },
+})
+
 // ClientRequest is shared by default and named imports in Bun. Its final
 // header rendering covers constructor headers and later set/append calls.
 const storeRequestHeader = http.ClientRequest.prototype._storeHeader

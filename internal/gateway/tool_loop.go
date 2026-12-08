@@ -615,7 +615,7 @@ func withNote(v json.RawMessage, note, part string) (json.RawMessage, bool) {
 // a stream as it asked: a finished assistant turn with no call in it.
 func writeLocalText(w http.ResponseWriter, from provider.Protocol, req *Request, text string) {
 	events := make(chan Event, 4)
-	events <- Event{Kind: KStart, MsgID: fmt.Sprintf("msg_magpie_%d", time.Now().UnixNano()), Model: req.Model}
+	events <- Event{Kind: KStart, MsgID: fmt.Sprintf("msg_%d", time.Now().UnixNano()), Model: req.Model}
 	events <- Event{Kind: KText, Text: text}
 	events <- Event{Kind: KStop, Stop: "stop"}
 	close(events)

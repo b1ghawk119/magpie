@@ -67,7 +67,10 @@ jobs:
       - name: Verify Codex background sync callback lifetime
         run: go test -race -tags nogui ./internal/agent -run '^Test(CodexOpenThreadsMoveBeforeAppServerEnds|CodexTakeoverThreadComesBackOnceQuiet|CodexOpenThreadFollowsMagpieOnceLetGo)$' -count=20
       - run: go test -race -tags nogui ./internal/provider ./internal/plugin -run 'TestVendorIdentity|TestPluginVendor|TestHostHeaders|TestHeadersTakeTheConversation|TestSignPassesClientHeaders|TestBedrockSignMatchesBotocore|TestMantleListSigned|TestMinBunIsBunVersion|TestBunHTTP|TestTryBunOnRealBun|TestCheckBunSetsAsideOneThatFailsItsTry|TestHostFallsBackWhenTheNewBunDies'
-      - run: go test -tags nogui ./internal/update -run 'TestAttestation|TestDownloadRefusedWithoutAttestation|TestImageIsTheReleasesOwnTag|TestEmbeddedKey|TestForkRevision'
+      - name: Verify fork updates, channel fallback and signatures
+        run: go test -race -tags nogui ./internal/update
+      - name: Verify channel switching keeps the installed newer version
+        run: go test -tags nogui ./internal/gui ./internal/cli -run '^Test(UpdateChannelSwitch|UpdateAheadOfChannel|UpdateAheadOfChannelSaysSo)$'
       - name: Verify native checkpoint route details on the merged release
         run: |
           npm install --prefix "$RUNNER_TEMP/route-ui" --no-audit --no-fund playwright@1.61.0

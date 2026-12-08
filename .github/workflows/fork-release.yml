@@ -67,6 +67,10 @@ jobs:
       - name: Verify Codex background sync callback lifetime
         run: go test -race -tags nogui ./internal/agent -run '^Test(CodexOpenThreadsMoveBeforeAppServerEnds|CodexTakeoverThreadComesBackOnceQuiet|CodexOpenThreadFollowsMagpieOnceLetGo)$' -count=20
       - run: go test -race -tags nogui ./internal/provider ./internal/plugin -run 'TestVendorIdentity|TestPluginVendor|TestHostHeaders|TestHeadersTakeTheConversation|TestSignPassesClientHeaders|TestBedrockSignMatchesBotocore|TestMantleListSigned|TestMinBunIsBunVersion|TestBunHTTP|TestTryBunOnRealBun|TestCheckBunSetsAsideOneThatFailsItsTry|TestHostFallsBackWhenTheNewBunDies'
+      - name: Verify auxiliary vendor exits and MCP identity
+        run: |
+          go test -race -tags nogui ./internal/gateway ./internal/library ./internal/mcpauth -run 'TestVendorIdentity|TestMCPProxy|TestGLM|TestSearchQuotas|TestAgentPlanTranscribes|^TestSignIn$'
+          go test -race -tags nogui ./internal/provider -run '^Test(ExtraBodyTested|RemoteMagpieRequestsCarryHeaders)$'
       - name: Verify fork updates, channel fallback and signatures
         run: go test -race -tags nogui ./internal/update
       - name: Verify channel switching keeps the installed newer version

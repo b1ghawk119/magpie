@@ -371,6 +371,7 @@ func askProbe(ctx context.Context, p Provider, raw string) (ok bool, code int, r
 		req.Header.Set(k, withBalanceKey(v, p.Key, false))
 	}
 	req.Header.Set("Accept", "application/json")
+	p.withoutHostHeaders(ctx, req.Header)
 	if err := balanceReadLimits.take(ctx, req.URL.String()); err != nil {
 		return false, http.StatusTooManyRequests, err
 	}

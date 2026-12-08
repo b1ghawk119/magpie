@@ -34,8 +34,8 @@ type fallbackWorld struct {
 	// newest is the tag /releases/latest names when set: a release newer
 	// than the one signed here, which a channel must never be handed
 	newest string
-	// picks are the channels' files on channelsRef ({"version": …}); one
-	// not here is a 404
+	// picks are the fork's update-feed manifests. Their paths are literal
+	// below so a wrong production repo/ref cannot make the fixture follow it.
 	picks       map[string]string
 	latestHits  atomic.Int32
 	pickAPIHits atomic.Int32
@@ -60,20 +60,20 @@ func newFallbackWorld(t *testing.T, version string) *fallbackWorld {
 	dl := "/" + releaseRepo + "/releases/download/" + tag + "/"
 	w.picks = map[string]string{}
 	w.srv = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if ch, ok := strings.CutPrefix(r.URL.Path, "/repos/"+channelsRepo+"/contents/"); ok {
+		if ch, ok := strings.CutPrefix(r.URL.Path, "/repos/b1ghawk119/magpie/contents/"); ok {
 			w.pickAPIHits.Add(1)
 			body, ok := w.picks[strings.TrimSuffix(ch, ".json")]
 			switch {
 			case w.limited:
 				http.Error(rw, "rate limit exceeded", 403)
-			case !ok || r.URL.Query().Get("ref") != channelsRef || r.Header.Get("Accept") != "application/vnd.github.raw":
+			case !ok || r.URL.Query().Get("ref") != "update-feed" || r.Header.Get("Accept") != "application/vnd.github.raw":
 				http.NotFound(rw, r)
 			default:
 				rw.Write([]byte(body))
 			}
 			return
 		}
-		if ch, ok := strings.CutPrefix(r.URL.Path, "/"+channelsRepo+"/raw/"+channelsRef+"/"); ok {
+		if ch, ok := strings.CutPrefix(r.URL.Path, "/b1ghawk119/magpie/raw/update-feed/"); ok {
 			w.pickRawHits.Add(1)
 			if body, ok := w.picks[strings.TrimSuffix(ch, ".json")]; ok {
 				rw.Write([]byte(body))

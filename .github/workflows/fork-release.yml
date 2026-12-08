@@ -89,7 +89,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # macos-latest now uses macOS 26; repeated capacity cancellations
+          # there prevent the complete signed desktop release from publishing.
+          - os: macos-15
             arch: arm64
           - os: macos-15-intel
             arch: amd64

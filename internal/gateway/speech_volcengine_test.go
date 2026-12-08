@@ -396,6 +396,10 @@ func TestAgentPlanTranscribes(t *testing.T) {
 	full, audio, pieces := up.full[0], up.audio[0], up.pieces[0]
 	up.mu.Unlock()
 	spec, _ := full["audio"].(map[string]any)
+	user, _ := full["user"].(map[string]any)
+	if uid, _ := user["uid"].(string); uid == "" || strings.Contains(strings.ToLower(uid), "magpie") || strings.Contains(strings.ToLower(uid), "hapi") {
+		t.Errorf("ASR identifies the host: %v", user)
+	}
 	req, _ := full["request"].(map[string]any)
 	if spec["format"] != "wav" || spec["codec"] != "raw" || spec["rate"] != float64(16000) || spec["bits"] != float64(16) || spec["channel"] != float64(1) || spec["language"] != "zh-CN" || req["model_name"] != "bigmodel" {
 		t.Fatalf("full request %v", full)

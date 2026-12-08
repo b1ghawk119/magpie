@@ -76,6 +76,45 @@ period under it (`settings.UsageBound`, *Merge into…* on the card's menu;
 [GUI shell](gui-shell.md)). That is display only: each provider routes,
 holds keys, alerts and keeps its history as before.
 
+## Fork outbound header policy
+
+[`host_headers.go`](../../internal/provider/host_headers.go) removes Magpie/HAPI
+attribution from ordinary vendor requests after custom/pass-through headers and
+before signing. `Provider.Do` also cleans requests that bypass `Sign`. Model
+lists, balance queries/probes and key billing readers use the same policy on
+their independent paths. Catalog vendor lists and public vendor model metadata
+omit a default branded User-Agent. Public catalog downloads, software updates
+and internal remote-magpie requests retain their separate protocols.
+
+An identified Codex or Claude Code retains its actual engine identity; an
+explicit panel client test supplies that identity before signing. A background
+request with none omits User-Agent unless a clean custom value is configured.
+`MagpieUserAgent` remains readable for configuration compatibility: on a plain
+vendor it suppresses the other client's User-Agent rather than advertising
+Magpie. It does not suppress an identified Codex/Claude Code caller. Credentials
+and opaque continuity values are preserved. Transport framing and representation
+headers keep their values, including multipart boundaries containing a product
+name; these are not client attribution. AWS signing covers the cleaned
+headers. Existing credentials, conversation identifiers, encrypted compaction
+items and TLS behavior are not rewritten.
+
+Vendor site icons and panel status discovery omit User-Agent as well.
+Auxiliary calls generate neutral `session-`/`probe-` identifiers; existing
+caller identifiers remain unchanged. New ChatGPT API dynamic registrations
+use the display name `API client`, while an existing registration keeps its
+issued client id. Gateway Codex backend forwarding, its background model list
+and its quit relay clean their shared header copy separately from `Sign`.
+Generated GLM search and speech initialization metadata, routing-draft
+instructions, fallback summary preambles and new synthetic response ids
+omit the host name. User prompts, tool definitions and old history are kept.
+GLM search MCP calls and session teardown, and Tavily's usage query, use
+the auxiliary header cleaner as they do not go through `Provider.Sign`.
+
+`TestVendorIdentityPanelRequests`, `TestVendorIdentityFinalSend`, the existing
+`TestHostHeaders*`, `TestHapiEgress*` and signing tests cover these boundaries
+using local vendors. Plugin HTTP egress is owned by the
+[plugin subsystem](provider-plugins.md).
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |

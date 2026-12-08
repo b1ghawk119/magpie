@@ -89,6 +89,14 @@ MidCode-GPT、5x、Andrew-hh 当前均未配置会话占位符或 ExtraBody。
 - 五个受影响包的 Linux 和 Windows/amd64 `go vet -tags nogui` 均通过；
   修改文件的 `gofmt` 和 diff 空白检查通过。
 
-没有执行全仓库测试、发行 CI、Windows 安装包运行测试或真实服务商账号验证。
+随后在上游 `v0.1.5933` 合入补丁的实际发行源码
+`65cc7ed9eb611aed4d57dff8b5338f1f6bba6d31` 上，GitHub Actions
+`48062281123` 的发行回归、路由界面检查、Windows amd64/arm64 构建及
+实际启动检查均通过，Intel Mac 构建也通过。ARM Mac 任务排队 15 分钟后
+被 GitHub 以运行机器容量不足取消，完整签名发布及更新清单更新未执行。
+`macos-latest` 和 `macos-15` 均遇到同一容量限制，临时切换镜像的调整
+已撤回。需要 GitHub ARM Mac 容量恢复后完成构建及签名发布，才能升级。
+
+没有执行全仓库测试或真实服务商账号验证。
 本报告证明上述源码路径和本地测试结果，不证明任意第三方插件、任意配置及
 未来上游版本都无泄露。安装版需升级到包含本补丁的版本才会生效。

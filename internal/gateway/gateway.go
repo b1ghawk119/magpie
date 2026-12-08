@@ -63,7 +63,7 @@ func TokenFor(agent string) string { return Token + "-" + agent }
 // (TokenFor), else the one its User-Agent does.
 func agentOf(r *http.Request) string {
 	if id := pathAgent(r); id != "" {
-		return id
+		return hapiAgent(id, r.Header)
 	}
 	if id, ok := strings.CutPrefix(callerKey(r), Token+"-"); ok && id != "" {
 		if id == T3Key && fromClaudeCode(r.Header) {
@@ -72,7 +72,7 @@ func agentOf(r *http.Request) string {
 			// as Claude Code's, as it was with the plain token
 			return "claude"
 		}
-		return usage.AgentOf(id)
+		return hapiAgent(usage.AgentOf(id), r.Header)
 	}
 	if isClaudeDesktop(r) {
 		return "claude-desktop"
@@ -93,7 +93,7 @@ func agentOf(r *http.Request) string {
 		// one on the plain key, an older magpie's, stays Cursor's here
 		return "cursor-local"
 	}
-	if codexForHost(r.Header) {
+	if codexForHost(r.Header) || hapiCodex(r.Header) {
 		return "codex"
 	}
 	if a := cloneOf(r); a != "" {
@@ -3989,15 +3989,26 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	if sealedTask {
 		cands, pl = s.sealedReaders(cands, pl, sealers)
 	}
-	// a compaction a provider set to compact natively sealed goes only to
-	// the key or account that sealed it, or is refused saying so: never
-	// to another, to be refused, dropped or summarised (#1099). Codex's
-	// trigger goes only where it can be asked as Codex sent it.
+	// Keep a native compaction with its writer when available. An explicitly
+	// selected Responses route can try it elsewhere, including after a key
+	// replacement at the same provider. Codex's trigger needs a native wire.
 	var checkpoint *checkpointWriter
 	if from == provider.Responses {
 		if cp, ok := checkpointOf(body); ok {
 			checkpoint = &cp
 			kept, keptPl, left := checkpointReaders(cands, pl, cp)
+			// Conversation continuations may cross native Responses routes. Preserve the
+			// known reader if this route includes it; otherwise try the selected route.
+			exporting, _ := r.Context().Value(exporterOnly{}).(bool)
+			if !exporting && !compactionAside(call.Kind, asked) &&
+				(p.ID != cp.Provider || !left && (isGroup || namedProvider(r, asked))) {
+				// An explicit provider switch wins even if its configured fallbacks
+				// contain the writer. A group keeps the writer when available.
+				if !left || !isGroup && slices.ContainsFunc(cands, func(c candidate) bool { return c.p.ID == p.ID && s.carriesCompaction(c.p, c.model) }) {
+					kept, keptPl, left = s.compactionCarriers(cands, pl)
+				}
+			}
+
 			if !left && compactionAside(call.Kind, asked) {
 				// a call beside the conversation (an approval's review, a
 				// memory, a subagent) on a model its writer doesn't serve:
@@ -4396,14 +4407,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	promptRead := s.inspectPrompt(tr, from, body, body, sentWhole)
 	var lastTried provider.Provider // the last try's, for its model's context window and the usage's endpoint
 	var skipped []string
-	sent := ""       // the reasoning the last try's model was asked for
-	wentAt := ""     // and the level that went, once translated (wireEffort, #1636)
-	wentTier := ""   // the service tier the last try went out at (noteWireTier, #1784)
-	wentAs := ""     // the model id the last try went out under, when another than its model (wireName)
-	where := ""      // the last try's provider.Where, for the usage
-	again := 0       // times the last one left has been tried again
-	planAgain := 0   // times a group's member was asked again in place for the Qwen Token Plan's concurrency 429 (qwenPlanBusy)
-	resealed := 0    // what of the conversation another account sealed was taken out: what it sealed (1), then all reasoning (2), then its compaction (3)
+	sent := ""     // the reasoning the last try's model was asked for
+	wentAt := ""   // and the level that went, once translated (wireEffort, #1636)
+	wentTier := "" // the service tier the last try went out at (noteWireTier, #1784)
+	wentAs := ""   // the model id the last try went out under, when another than its model (wireName)
+	where := ""    // the last try's provider.Where, for the usage
+	again := 0     // times the last one left has been tried again
+	planAgain := 0 // times a group's member was asked again in place for the Qwen Token Plan's concurrency 429 (qwenPlanBusy)
+	resealed := 0  // what of the conversation another account sealed was taken out: what it sealed (1), then all reasoning (2), then its compaction (3)
+	exportTried := false
 	repicked := 0    // times Copilot's Auto was asked again for a model the account is served
 	floored := false // the reply's length raised to what the provider takes
 	plainFor := ""   // the account and model asked again without effort updates (#617)
@@ -4512,11 +4524,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	wantWhole := wantsWhole(r.Context())
 	if from == provider.Responses && (compactionTriggerIn(body) || unaryCompact(r)) {
 		watch := &compactionWatch{w: w}
+		history := body
+		scope := recoveryScope(r, body)
 		w = watch
 		defer func() {
 			if sealedBy != nil {
 				if enc := watch.sealed(); enc != "" {
-					wroteCheckpoint(enc, *sealedBy)
+					writeCheckpointRecovery(enc, *sealedBy, prepareExcerpt(history, enc, scope))
 				}
 			}
 		}()
@@ -4998,7 +5012,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		// on a new one. Not when a group's walk has less than that left
 		lastCut := firstToken > 0 && last && streams && !pass && !lastCutDone &&
 			(!isGroup || groupBudget-time.Since(walkBegan) >= time.Duration(firstToken)*time.Second)
-		hw := newHoldWriter(w, kept.sent || !pass && (!last || lastCut || len(briefLeft) > 0 || len(strictLeft) > 0 || again < max(lastRetries, rateRetries) || other != nil || autoPicks(c) && repicked < 2 ||
+		hw := newHoldWriter(w, kept.sent || !pass && (checkpoint != nil || !last || lastCut || len(briefLeft) > 0 || len(strictLeft) > 0 || again < max(lastRetries, rateRetries) || other != nil || autoPicks(c) && repicked < 2 ||
 			patience > 0 && rounds < replanRounds && (waitFrom.IsZero() || time.Since(waitFrom) < patience) || wantWhole || reviewed))
 		// a compaction's summary is held to its end, for a cut or an
 		// error halfway to go to the next candidate (#2274)
@@ -6050,9 +6064,38 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 					refused(stuck, c.vendor(), attemptBody, b)
 				}
 			}
-			// a compaction sealed where native compaction is on is never
-			// left out: its writer's refusal goes back as it came (#1099)
-			if !ok && checkpoint == nil && !s.compactsNatively(c.p, c.model) {
+			if !ok && !pass && !exportTried && !compactionAside(call.Kind, call.Model) && (checkpoint == nil || !c.sameVendor(checkpoint.Who, checkpoint.Model)) && len(sealedCompactions(body)) == 1 {
+				exportTried = true
+				text, found := offlineCheckpoint(r, body, checkpoint)
+				why := "retry with local checkpoint excerpt"
+				if found {
+					text = excerptIntro + text
+				} else if checkpoint != nil {
+					text, found = s.exportCheckpoint(r, body, *checkpoint)
+					why = "retry with writer's checkpoint summary"
+					if !found && r.Context().Err() == nil && !unaryCompact(r) && !compactionTriggerIn(body) {
+						// Old conversations may have no recoverable copy of the prefix.
+						// Leave the original thread intact. Explicitly identify the gap.
+						text = "[Magpie: earlier encrypted history is unavailable on this route.] Explain the missing history to the user. Continue from visible messages only; if references are unclear, ask for the missing details before taking action."
+						why = "retry with visible history only"
+						found = true
+					}
+				}
+				if found && !sentWhole {
+					_, masked, hits, err := maskTextHits(maskedFor(r.Context(), p, model, isGroup, ms), text)
+					found = err == nil && maskRouteFor(r, hits) == ""
+					text = masked
+				}
+				if found {
+					body = withExcerpt(body, text)
+					plain = body
+					try.Fail = why
+					s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
+					i--
+					continue
+				}
+			}
+			if !ok && checkpoint == nil && compactionAside(call.Kind, call.Model) && !s.compactsNatively(c.p, c.model) {
 				resealed = 3
 				if b, ok = withoutCompaction(body); ok {
 					refused(stuck, c.vendor(), attemptBody, b)
@@ -8012,6 +8055,9 @@ func (s *Server) forwardOnce(ctx context.Context, p provider.Provider, to provid
 	ctx = provider.WithConversation(ctx, conv)
 	// the agent's own headers the provider lists, which Sign passes on to
 	// it alone (PassHeaders)
+	if !p.IsRemoteMagpie() {
+		in = vendorAgentHeaders(ctx, in)
+	}
 	ctx = provider.WithClientHeaders(ctx, p.ID, in)
 	if !countsTokens(path) {
 		// the user's own fields for the provider (#1604), last, so the
@@ -8456,7 +8502,7 @@ func claudeCodeHeader(k string) bool {
 // "magpie knows no model" rather than going on Codex's sign-in
 // (codexOwnOffMagpie; justruman on Discord).
 func fromCodex(in http.Header) bool {
-	return codexNamed(in) || hostedCodex(in)
+	return codexNamed(in) || hostedCodex(in) || hapiCodex(in)
 }
 
 // codexNamed is a request whose User-Agent or originator is one of Codex's

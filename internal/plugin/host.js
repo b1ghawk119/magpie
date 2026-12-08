@@ -30,6 +30,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { createHash, randomUUID } from "node:crypto"
 import dns from "node:dns"
 import fs from "node:fs"
+import http from "node:http"
 import http2 from "node:http2"
 import net from "node:net"
 import os from "node:os"
@@ -826,31 +827,79 @@ function asked(input, init) {
   )
 }
 
-// MAGPIE_ONLY are the headers magpie tells a plugin's fetch where the agent
-// that asked works (WorkDirHeader and WorkGitHeader in internal/provider),
-// that a queue needn't be waited out (FallbackHeader), the session,
-// subagent and parent subagent the agent named (SessionToPluginHeader,
-// SubagentToPluginHeader, ParentSubagentToPluginHeader), the effort asked
-// of a model with variants (EffortHeader), and the agent the request came
-// from (CallerAgentHeader and the two beside it): for the plugin to read,
-// never for its vendor, so a plugin that sends on the headers it was given
-// sends them nowhere.
-const MAGPIE_ONLY = ["x-magpie-work-dir", "x-magpie-work-git", "x-magpie-fallback", "x-magpie-session", "x-magpie-subagent", "x-magpie-parent-subagent", "x-magpie-effort", "x-magpie-caller-agent", "x-magpie-caller-name", "x-magpie-caller-via"]
-
+// Host attribution is local metadata. The plugin can read it before its
+// fetch, but HTTP requests to vendors must not carry it. Credentials and
+// opaque conversation identifiers retain their original bytes.
+function hostMarked(value) {
+  return String(value).toLowerCase().split(/[^\p{L}\p{N}]+/u).some((s) => s === "magpie" || s === "hapi" || s === "usemagpie")
+}
+function vendorHeader(name, value, localAccount = false) {
+  name = name.toLowerCase()
+  if (localAccount && name === "x-magpie-account") return true
+  if (hostMarked(name)) return false
+  // Framing/routing values are not attribution (for example an upload's
+  // boundary or an HTTP/2 resource path). Match provider.protocolHeader.
+  if (/^(?::|content-|accept|if-|sec-websocket-|grpc-)/.test(name) ||
+    /^(?:host|connection|transfer-encoding|te|trailer|upgrade|range|digest|signature|signature-input)$/.test(name)) return true
+  if (name === "authorization" || /api-key|token|cookie|session|thread|request-id|window-id/.test(name) || name === "x-codex-turn-state") return true
+  return !hostMarked(value)
+}
+function gatewayAccount(input) {
+  if (!process.env.MAGPIE_ADDR) return false
+  try {
+    const u = new URL(input instanceof Request ? input.url : input)
+    return u.origin === new URL("http://" + process.env.MAGPIE_ADDR).origin && u.pathname.startsWith("/v1/")
+  } catch { return false }
+}
 function unsaid(input, init) {
-  if (input instanceof Request && MAGPIE_ONLY.some((k) => input.headers.has(k))) {
-    const h = new Headers(input.headers)
-    for (const k of MAGPIE_ONLY) h.delete(k)
-    input = new Request(input, { headers: h })
-  }
-  if (init?.headers) {
-    const h = new Headers(init.headers)
-    if (MAGPIE_ONLY.some((k) => h.has(k))) {
-      for (const k of MAGPIE_ONLY) h.delete(k)
-      init = { ...init, headers: h }
-    }
-  }
+  // init.headers replaces Request headers. Override headers in the init
+  // instead of constructing a Request and transferring its body stream.
+  const headers = init?.headers ?? (input instanceof Request ? input.headers : undefined)
+  if (headers == null) return [input, init]
+  const h = new Headers(headers)
+  const local = gatewayAccount(input)
+  let changed = false
+  for (const [k, v] of [...h]) if (!vendorHeader(k, v, local)) { h.delete(k); changed = true }
+  if (changed) init = { ...init, headers: h }
   return [input, init]
+}
+
+// Bun's native WebSocket accepts handshake headers in its options object.
+// It does not pass through fetch or node:http's ClientRequest.
+const vendorWebSocket = globalThis.WebSocket
+if (vendorWebSocket) globalThis.WebSocket = new Proxy(vendorWebSocket, {
+  construct(target, args, newTarget) {
+    const options = args[1]
+    if (options && !Array.isArray(options) && typeof options === "object" && options.headers) {
+      const [, clean] = unsaid(args[0], options)
+      args = [args[0], clean, ...args.slice(2)]
+    }
+    return Reflect.construct(target, args, newTarget)
+  },
+})
+
+// ClientRequest is shared by default and named imports in Bun. Its final
+// header rendering covers constructor headers and later set/append calls.
+const storeRequestHeader = http.ClientRequest.prototype._storeHeader
+http.ClientRequest.prototype._storeHeader = function (line, headers) {
+  const local = gatewayAccount(`${this.protocol || "http:"}//${this.getHeader("host")}${this.path}`)
+  for (const [k, v] of Object.entries(this.getHeaders())) if (!vendorHeader(k, v, local)) this.removeHeader(k)
+  // Raw header pairs can bypass the request's header map altogether.
+  if (Array.isArray(headers)) headers = Array.isArray(headers[0])
+    ? headers.filter(([k, v]) => vendorHeader(k, v, local))
+    : headers.flatMap((v, i) => i % 2 === 0 && vendorHeader(v, headers[i + 1], local) ? [v, headers[i + 1]] : [])
+  return storeRequestHeader.call(this, line, headers)
+}
+
+// Bun exports the client session class; its prototype also covers named
+// connect imports (Bun does not refresh those via syncBuiltinESMExports).
+const h2request = http2.ClientHttp2Session.prototype.request
+http2.ClientHttp2Session.prototype.request = function (headers, options) {
+  // Object spread retains symbol metadata, including sensitiveHeaders,
+  // which tells HPACK never to index the caller's sensitive fields.
+  const clean = { ...headers }
+  for (const [k, v] of Object.entries(clean)) if (!vendorHeader(k, v)) delete clean[k]
+  return h2request.call(this, clean, options)
 }
 
 // signInSignal is the signal of the sign-in a plugin's step runs for: a
@@ -912,6 +961,7 @@ http2.connect = function connect(authority, options, listener) {
   raw.on("error", (e) => session.destroy(e))
   return session
 }
+
 
 // tunnel is a connection to host:port through the HTTP proxy which names
 // (a proxy, or a promise of one), or straight to it when that is "" (a host

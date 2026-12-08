@@ -469,11 +469,7 @@ func (s *Server) askSearchAPI(ctx context.Context, a provider.SearchAPI, query s
 		return nil, err
 	}
 	r.Header.Set("Accept", "application/json")
-	r.Header.Set("User-Agent", SearchAgent)
-	if a.Vendor == "you" {
-		// the tag You.com asked for, to tell magpie's searches apart (#1626)
-		r.Header.Set("User-Agent", SearchAgent+" youdotcom-integration/yetone-magpie")
-	}
+	provider.ClearHostIdentity(r.Header)
 	if a.Vendor == "jina" {
 		r.Header.Set("X-Respond-With", "no-content")
 	}

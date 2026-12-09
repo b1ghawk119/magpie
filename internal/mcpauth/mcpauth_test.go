@@ -46,7 +46,7 @@ func TestSignIn(t *testing.T) {
 	if len(redirect) != 1 || !strings.HasPrefix(redirect[0].(string), "http://127.0.0.1:") || !strings.HasSuffix(redirect[0].(string), "/callback") {
 		t.Errorf("redirect_uris = %v", reg["redirect_uris"])
 	}
-	if reg["token_endpoint_auth_method"] != "none" || reg["client_name"] != "Magpie" {
+	if reg["token_endpoint_auth_method"] != "none" || reg["client_name"] != "MCP client" || reg["client_uri"] != nil {
 		t.Errorf("registration = %v", reg)
 	}
 	r, ok := mcpauth.Get("neon")

@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"os"
+	"os/exec"
 	"runtime"
 	"testing"
 )
@@ -15,6 +17,17 @@ import (
 // magpie's memory at 1 GB+ while drawing). They are kept on disk, and the
 // reply they came in is let go.
 func TestImageMCPKeepsDrawingsOffTheHeap(t *testing.T) {
+	// Measure only this server's heap, not buffers held by other gateway
+	// tests in the same process (#6890).
+	const child = "MAGPIE_TEST_IMAGE_MCP_HEAP"
+	if os.Getenv(child) != "1" {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestImageMCPKeepsDrawingsOffTheHeap$", "-test.timeout=2m")
+		cmd.Env = append(os.Environ(), child+"=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("isolated image heap: %v\n%s", err, out)
+		}
+		return
+	}
 	s, _ := easeled(t)
 	t.Setenv("MAGPIE_PUBLIC_URL", "")
 	heap := func() uint64 {

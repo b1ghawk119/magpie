@@ -126,7 +126,7 @@ func cutDraftModels(ms []rated, text string) []rated {
 }
 
 // draftSystem is what the model is told a group is and how to answer.
-const draftSystem = `You make a routing group for magpie, a local LLM gateway. An agent (Claude Code, Codex, …) picks the group as if it were one model; magpie sends each request to one of the group's members.
+const draftSystem = `You make a routing group for a local LLM gateway. An agent (Claude Code, Codex, …) picks the group as if it were one model; the gateway sends each request to one of the group's members.
 
 How a group routes:
 - "members": the models, in order. The first is the default; when one fails (rate limit, quota used up, error) the next is asked, so the agent never sees the error.
@@ -417,7 +417,7 @@ func DraftGroup(ctx context.Context, ask DraftAsk, model func(ctx context.Contex
 			return Draft{}, ctx.Err()
 		}
 		user = draftUser(ask, ms, ds, missing, groups) + "\n\nYour answer was:\n" + strings.TrimSpace(answer) +
-			"\n\nmagpie refused it: " + err.Error() + "\nAnswer again with the whole JSON object, fixed."
+			"\n\nThe answer was refused: " + err.Error() + "\nAnswer again with the whole JSON object, fixed."
 	}
 	return Draft{}, fmt.Errorf("the model's group was refused %d times: %w", DraftTries, why)
 }

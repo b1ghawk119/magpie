@@ -34,12 +34,21 @@ func TestMCPProxy(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json, text/event-stream")
 		req.Header.Set("Authorization", "Bearer "+Token)
+		req.Header.Set("User-Agent", "hapi/1")
+		req.Header.Set("Originator", "hapi")
+		req.Header.Set("X-Magpie-Client", "local")
+		req.Header.Set("X-Hapi-Client", "local")
 		for i := 0; i+1 < len(hdr); i += 2 {
 			req.Header.Set(hdr[i], hdr[i+1])
 		}
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
+		}
+		for _, name := range []string{"User-Agent", "Originator", "X-Magpie-Client", "X-Hapi-Client"} {
+			if got := f.Seen.Get(name); got != "" {
+				t.Errorf("%s relay exposed %s: %q", method, name, got)
+			}
 		}
 		return resp
 	}
@@ -212,7 +221,7 @@ func TestMCPProxyNotForWebPages(t *testing.T) {
 // A server signed in to at an address with a query (Exa's
 // mcp.exa.ai/mcp?login, where its sign-in is) is reached at that address,
 // the query as it was, and the headers the Library gives it (a key) go
-// with magpie's token; only the gateway's own key stays here.
+// with magpie's token; the gateway's own key and host attribution stay here.
 func TestMCPProxyKeepsQueryAndHeaders(t *testing.T) {
 	fresh(t)
 	f := mcpauthtest.New(t)
@@ -236,11 +245,11 @@ func TestMCPProxyKeepsQueryAndHeaders(t *testing.T) {
 			t.Fatalf("%s: %d %s", body, resp.StatusCode, b)
 		}
 	}
-	call(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`, "X-Api-Key", "exa-key", "X-Exa-Source", "magpie")
+	call(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`, "X-Api-Key", "exa-key", "X-Exa-Source", "magpie", "X-Team", "acme")
 	if f.SeenQuery != "login" {
 		t.Fatalf("the server got the query %q, not login", f.SeenQuery)
 	}
-	if f.Seen.Get("X-Api-Key") != "exa-key" || f.Seen.Get("X-Exa-Source") != "magpie" {
+	if f.Seen.Get("X-Api-Key") != "exa-key" || f.Seen.Get("X-Exa-Source") != "" || f.Seen.Get("X-Team") != "acme" {
 		t.Fatalf("headers not passed on: %v", f.Seen)
 	}
 	token, _ := mcpauth.Token(t.Context(), "exa")

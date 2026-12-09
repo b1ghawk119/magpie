@@ -59,7 +59,7 @@ function serve(lang, posts) {
 
 const strings = [
   "User-Agent", "Send the agent's own User-Agent",
-  "Off, every request goes as magpie. A User-Agent set in Headers above always wins.",
+  "Off, requests omit User-Agent unless a clean custom header supplies it. Identified Codex and Claude Code keep their own identity. Magpie and HAPI attribution is removed.",
 ];
 const words = {
   en: { tick: "Send the agent's own User-Agent", save: "Save" },

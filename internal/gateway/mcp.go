@@ -15,6 +15,7 @@ import (
 
 	"github.com/yetone/magpie/internal/mcpauth"
 	"github.com/yetone/magpie/internal/netproxy"
+	"github.com/yetone/magpie/internal/provider"
 )
 
 // mcpClient relays the agents' requests to a remote MCP server magpie is
@@ -138,6 +139,7 @@ func (s *Server) mcpProxy(w http.ResponseWriter, r *http.Request) {
 			req.Header[k] = v
 		}
 		req.Header.Set("Authorization", "Bearer "+token)
+		provider.ClearHostIdentity(req.Header)
 		if body == nil {
 			req.ContentLength = 0
 		}

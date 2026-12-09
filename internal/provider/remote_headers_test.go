@@ -81,7 +81,7 @@ func TestRemoteMagpieRequestsCarryHeaders(t *testing.T) {
 			}
 			res.Body.Close()
 
-			own := regexp.MustCompile(`^magpie-[a-z0-9]{12}$`)
+			own := regexp.MustCompile(`^session-[a-z0-9]{12}$`)
 			peer.Lock()
 			defer peer.Unlock()
 			for _, path := range []string{

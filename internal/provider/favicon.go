@@ -268,9 +268,9 @@ func letterIcon(name string) (string, error) {
 	return StoreIcon([]byte(svg))
 }
 
-// iconUA names magpie to the sites icons are fetched from: some (deepseek.com)
-// turn Go's own User-Agent away with a 429.
-const iconUA = "magpie"
+// Icons are fetched from the vendor too. Omit attribution, including Go's
+// automatic User-Agent; a refused icon uses the existing local fallback.
+const iconUA = ""
 
 var (
 	linkTag  = lazyre.New(`(?is)<link\b[^>]*>`)

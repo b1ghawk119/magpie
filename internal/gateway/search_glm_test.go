@@ -97,6 +97,9 @@ func newGLMSearchPlan(t *testing.T) *glmSearchPlan {
 		defer g.mu.Unlock()
 		switch r.URL.Path {
 		case provider.ZhipuSearchPath:
+			if ua := strings.ToLower(r.Header.Get("User-Agent")); strings.Contains(ua, "magpie") || strings.Contains(ua, "hapi") {
+				t.Errorf("%s MCP request exposes User-Agent %q", r.Method, ua)
+			}
 			if r.Header.Get("Authorization") != "Bearer sk-glm" {
 				http.Error(w, `{"error":{"message":"bad key"}}`, 401)
 				return
@@ -116,6 +119,9 @@ func newGLMSearchPlan(t *testing.T) *glmSearchPlan {
 			g.mcp = append(g.mcp, strings.Join([]string{q.Method, r.Header.Get("Mcp-Session-Id"), r.Header.Get("User-Agent")}, " | "))
 			switch q.Method {
 			case "initialize":
+				if strings.Contains(strings.ToLower(string(b)), "magpie-search") {
+					t.Error("search initialization identifies the host")
+				}
 				w.Header().Set("Mcp-Session-Id", "sess-1")
 				w.Header().Set("Content-Type", "application/json")
 				io.WriteString(w, `{"jsonrpc":"2.0","id":`+string(q.ID)+`,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"web_search_prime","version":"1"}}}`)
@@ -198,7 +204,7 @@ func TestGLMCodingPlanSearchesForItsModels(t *testing.T) {
 	if !strings.Contains(out, "Go 1.27.1 is out.") || !strings.Contains(out, `"url":"https://go.dev/dl/"`) || !strings.Contains(out, `"page_age":"2026-09-30"`) {
 		t.Fatalf("reply %s", out)
 	}
-	if want := "initialize |  | " + SearchAgent + "\nnotifications/initialized | sess-1 | " + SearchAgent + "\ntools/call | sess-1 | " + SearchAgent + "\nDELETE | sess-1 | " + SearchAgent; strings.Join(g.mcp, "\n") != want {
+	if want := "initialize |  | \nnotifications/initialized | sess-1 | \ntools/call | sess-1 | \nDELETE | sess-1 | "; strings.Join(g.mcp, "\n") != want {
 		t.Fatalf("MCP asked\n%s\nwant\n%s", strings.Join(g.mcp, "\n"), want)
 	}
 	if len(g.results) != 1 || !strings.Contains(g.results[0], "1. Go downloads — https://go.dev/dl/\ngo1.27.1 is the latest release.") {

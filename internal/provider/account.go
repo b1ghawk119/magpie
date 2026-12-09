@@ -239,6 +239,7 @@ func (p Provider) Sign(ctx context.Context, req *http.Request, proto Protocol, b
 	// account's signing, which has the last word on its own
 	passed := p.passClientHeaders(ctx, req.Header)
 	if p.Account != nil && p.Account.sign != nil {
+		p.withoutHostHeaders(ctx, req.Header)
 		return p.Account.sign(ctx, req, body)
 	}
 	// OpenCode's gateway routes nothing that names no session; the user's
@@ -289,6 +290,7 @@ func (p Provider) Sign(ctx context.Context, req *http.Request, proto Protocol, b
 	if p.IsRemoteMagpie() && p.Key != "" {
 		remoteKey(req.Header, p.Key)
 	}
+	p.withoutHostHeaders(ctx, req.Header)
 	// Bedrock with an AWS access key: signed last, over what is sent
 	// (#7687)
 	if p.SignsWithAccessKey() {

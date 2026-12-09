@@ -54,7 +54,7 @@ func newestModern(named []string) string {
 }
 
 func clientInfo() map[string]any {
-	return map[string]any{"name": "magpie", "version": gateway.Version}
+	return map[string]any{"name": "MCP client", "version": "1"}
 }
 
 // modern is a server opened at a version with no initialize: what each

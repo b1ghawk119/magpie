@@ -65,6 +65,18 @@ When a sign-in uses the user's own OAuth app and neither the resource nor its 40
 
 ## Verification
 
+In this fork, generated remote-client metadata uses `MCP client` at version
+`1` for both initialize and stateless MCP. Dynamic OAuth registration uses
+that neutral display name without a project website; existing registrations
+keep their issued client ids. The HTTP transport removes host attribution
+from ordinary remote-server requests, including stream and teardown requests.
+The gateway's credential relay (`/mcp/<server>`) applies the same header
+policy on the first attempt and after token renewal; ordinary custom headers,
+credentials, query parameters and MCP session ids retain their values.
+The internal remote-router path retains its loop-prevention protocol.
+`TestVendorIdentityMCP` captures the remote requests and checks authentication,
+tools listing and neutral metadata.
+
 ```sh
 go test -tags nogui ./internal/gui -run 'TestHubOpen|TestHubNote|TestHubAllTools|TestHubCode|TestServerRouterFromRow'
 go test -tags nogui ./internal/library -run 'TestSkillSource|TestHub|TestRunDirect|TestFakeMCPServer|TestCheck|TestPluginTools|TestRemoteMagpieRouter|TestRemoteMagpieMCP|TestRemoteAgent|TestForgetRemote|TestRemoteSkills|TestCarriedServerIsNoBridge|TestRouterRelays|TestRouterDropped|TestHubThatReachesItselfEnds|TestHubLoopThroughAnotherEnds|TestRouterSessionSaysEachCallsRouters'

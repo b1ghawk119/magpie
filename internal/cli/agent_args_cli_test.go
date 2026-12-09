@@ -189,6 +189,9 @@ func TestAgentFieldNameShowsIt(t *testing.T) {
 // sonnet, haiku and fable name its model as well as its tiers, and stay
 // the model's (TestClaudeTierNamesSetTheModel).
 func TestEveryAgentFieldNameWritesNothing(t *testing.T) {
+	// gsettings may create dconf/user when reading the desktop proxy (#8092).
+	// This test has an empty config home; keep that reader in memory too.
+	t.Setenv("GSETTINGS_BACKEND", "memory")
 	cliHome(t)
 	writeHomeFile(t, filepath.Join(".claude", "settings.json"), "{\n  \"model\": \"opus\",\n  \"theme\": \"dark\"\n}\n")
 	if _, err := printed(t, func() error { return run([]string{"groups"}) }); err != nil {

@@ -1273,6 +1273,10 @@ func (p Provider) Do(client *http.Client, req *http.Request) (*http.Response, er
 var SendsThroughPlugin func(id string, req *http.Request) func(*http.Response, error)
 
 func (p Provider) do(client *http.Client, req *http.Request) (*http.Response, error) {
+	if req.Header == nil {
+		req.Header = make(http.Header)
+	}
+	p.withoutHostHeaders(req.Context(), req.Header)
 	if p.Account != nil && p.Account.transport != nil {
 		if SendsThroughPlugin == nil {
 			return p.Account.transport(req)

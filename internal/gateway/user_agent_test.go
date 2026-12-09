@@ -118,14 +118,11 @@ func askAs(t *testing.T, s *Server, path, body, ua string) {
 // A key+URL provider is asked with the User-Agent the agent sent (#1851,
 // nb5p on Discord), on every route that reaches it: a coding plan that
 // serves only agents it names knows them by it, and a gateway of the
-// user's own behind magpie sees which agent asked. Set to go as magpie, it
-// is asked as magpie; so it is when the agent sent none, and
-// on magpie's own requests (its classifier's, the image tool's), which no
-// agent sent. A User-Agent the user set in the provider's headers stands
-// over both.
+// user's own behind magpie sees which agent asked. This fork omits host
+// attribution when passing is off or no agent supplied an identity.
+// A clean custom User-Agent still stands over these defaults.
 func TestUserAgentPassedOn(t *testing.T) {
 	const pi = "pi-coding-agent/0.9.1 (darwin; arm64)"
-	magpie := "magpie/" + Version
 	for _, tt := range []struct {
 		name    string
 		pass    bool
@@ -133,11 +130,11 @@ func TestUserAgentPassedOn(t *testing.T) {
 		ua      string // what the agent sent
 		want    string
 	}{
-		{"as magpie", false, nil, pi, magpie},
+		{"omit host identity", false, nil, pi, ""},
 		{"default", true, nil, pi, pi},
-		{"default, the agent sent none", true, nil, "", magpie},
-		{"default, magpie's classifier", true, nil, RouterAgent, magpie},
-		{"default, magpie's image tool", true, nil, "claude-code/2.1.0 " + DrawAgent, magpie},
+		{"default, the agent sent none", true, nil, "", ""},
+		{"default, magpie's classifier", true, nil, RouterAgent, ""},
+		{"default, magpie's image tool", true, nil, "claude-code/2.1.0 " + DrawAgent, ""},
 		{"default, the user's own header", true, map[string]string{"User-Agent": "mine/1"}, pi, "mine/1"},
 		{"as magpie, the user's own header", false, map[string]string{"User-Agent": "mine/1"}, pi, "mine/1"},
 	} {

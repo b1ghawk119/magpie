@@ -196,7 +196,7 @@ func askTavilyUsage(ctx context.Context, a provider.SearchAPI, key string) (Sear
 	}
 	r.Header.Set("Authorization", "Bearer "+key)
 	r.Header.Set("Accept", "application/json")
-	r.Header.Set("User-Agent", SearchAgent)
+	provider.ClearHostIdentity(r.Header)
 	c := *quotaClient
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	res, err := c.Do(r)

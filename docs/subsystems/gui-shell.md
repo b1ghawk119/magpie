@@ -2142,6 +2142,15 @@ update, Settings' and the update's ask all do it. See
 
 ### When an update downloads
 
+This fork's channels come from `b1ghawk119/magpie`'s `update-feed`
+branch (`fork/feed.py`). The default feed, its GitHub fallback and
+GitHub-only source read the same Stable or Daily pick, including its
+`+hawk` revision. A failed pick read reports an error instead of choosing
+the newest release. The release's files still require the fork's signature.
+Switching channels rechecks the pick; one older than the installed version
+is shown as behind it, with no downgrade. See `TestForkChannelFallback`,
+`TestGitHubOnlyWithoutAPickIsAnError` and `TestUpdateAheadOfChannel`.
+
 With downloads automatic (`NoAutoDownload` off, the default), a version
 magpie finds is downloaded at once, in the background, by whichever check
 found it: the clock's (`checkByClock`, 5 s after start, then every

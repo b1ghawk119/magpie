@@ -79,7 +79,8 @@ func TestYouSearch(t *testing.T) {
 				t.Fatalf("asked %+v", y.asked)
 			}
 			a := y.asked[0]
-			if a.method != c.method || a.url != c.url || a.key != c.key || !strings.HasPrefix(a.agent, SearchAgent+" ") {
+			// With no originating agent, the fork omits host attribution.
+			if a.method != c.method || a.url != c.url || a.key != c.key || a.agent != "" {
 				t.Fatalf("asked %+v", a)
 			}
 			if c.method == "POST" && a.body != `{"count":6,"query":"go context"}` {

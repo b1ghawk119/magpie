@@ -241,6 +241,7 @@ func askKeyRate(ctx context.Context, p Provider, origin string) (float64, error)
 		req.Header.Set(k, withBalanceKey(v, p.Key, false))
 	}
 	req.Header.Set("Accept", "application/json")
+	p.withoutHostHeaders(ctx, req.Header)
 	res, err := Keyed(http.DefaultClient).Do(req)
 	if err != nil {
 		return 0, err

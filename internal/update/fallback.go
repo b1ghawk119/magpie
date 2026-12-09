@@ -15,10 +15,8 @@ import (
 	"github.com/yetone/magpie/internal/source"
 )
 
-// A network that lets github.com through and nothing else (a company's
-// allow list: ssharpcc on X) can't reach usemagpie.ai's feed. When the
-// default feed fails, the newest release is read from GitHub itself:
-// yetone/magpie-releases' API, or, when the API is rate-limited, the
+// When the default feed cannot be reached, the fork's release is read
+// from GitHub itself: releaseRepo's API, or, when the API is rate-limited, the
 // release page's redirect and the SHA256SUMS beside the files. Nothing
 // is configured. The result goes through Release.verify like the feed's,
 // and here a release must be signed whatever its version: the feed is the
@@ -26,18 +24,15 @@ import (
 // feed. The files themselves are on github.com (Asset.GitHub), which
 // download already takes, with its API route.
 //
-// The Stable and Daily channels are the site's choice (a release a week,
-// a release a day), which GitHub's own release list can't give. The site
-// makes the pick and .github/workflows/channels.yml copies it each hour to
-// GitHub, as <channel>.json on yetone/magpie's channels branch
-// (channelsRepo, channelsRef): on Stable or Daily the release GitHub gives
-// is that pick's tag, never the newest (coldin04 on X: GitHub only on
-// Daily still asked usemagpie.ai, and couldn't update without it). The
-// pick names a version and nothing else; what is installed is held to the
-// signature as any other release is.
+// fork/feed.py publishes Stable and Daily picks as <channel>.json on
+// this repository's update-feed branch. Both the default feed and the
+// GitHub fallback use those picks, never the upstream's or the newest
+// release. Only the manifest's version is read here; the release and its
+// files are still checked against the embedded signing key.
 
 // releaseRepo is where releases are published.
-const releaseRepo = "yetone/magpie-releases"
+const releaseRepo = "b1ghawk119/magpie"
+const forkFeedRoot = "https://raw.githubusercontent.com/" + releaseRepo + "/update-feed/"
 
 // feedWait is how long the feed has to answer when GitHub stands behind
 // it: a network that drops usemagpie.ai's packets would otherwise hold
@@ -45,17 +40,16 @@ const releaseRepo = "yetone/magpie-releases"
 var feedWait = 20 * time.Second
 
 // siteFeed is the default feed; a var for tests.
-var siteFeed = Site + "/api/latest"
+var siteFeed = forkFeedRoot + "latest.json"
 
 // maxSmall bounds SHA256SUMS and its signature.
 const maxSmall = 1 << 20
 
-// channelsRepo and channelsRef are where GitHub keeps each channel's pick:
-// <channel>.json ({"version": "0.1.5000", "urgent": false}) on that
-// branch. Vars for tests.
+// channelsRepo and channelsRef locate the same manifests as forkFeedRoot.
+// The fallback reads their version through GitHub's API or raw-file route.
 var (
-	channelsRepo = "yetone/magpie"
-	channelsRef  = "channels"
+	channelsRepo = releaseRepo
+	channelsRef  = "update-feed"
 )
 
 // fallsBack says whether a failed feed goes on to GitHub: the default

@@ -15,8 +15,8 @@ package provider
 //     and there a conversation is one thread: ${threadId} is ${sessionId}.
 //   - A request that is no turn of a conversation — a model list, a
 //     balance, an embedding or image, the editor's Test and Detect — goes
-//     on a conversation of its own: a new id each time ("magpie-" and 12
-//     random letters; Test and Detect's "magpie-test-…", the same one in
+//     on a conversation of its own: a new id each time ("session-" and 12
+//     random letters; Test and Detect's "probe-…", the same one in
 //     its headers and body). A literal "${sessionId}" is never sent.
 //   - In a header the ids go without control characters (CR, LF, tab…):
 //     an id is the agent's, and a header can't carry them.
@@ -56,7 +56,7 @@ func conversationOf(ctx context.Context) Conversation {
 	if c, ok := ctx.Value(conversationCtxKey{}).(Conversation); ok && c.Session != "" {
 		return c
 	}
-	return OwnConversation("magpie-")
+	return OwnConversation("session-")
 }
 
 // OwnConversation is a conversation of a request's own: prefix and 12

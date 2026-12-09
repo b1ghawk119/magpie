@@ -3284,7 +3284,7 @@ func codexThreadsLater(dir, p string) {
 		delete(codexThreadsPending, key)
 		codexThreadsMu.Unlock()
 	}
-	wait := codexThreadsWait
+	wait, again := codexThreadsWait, codexThreadsAgain
 	go func() {
 		for start := time.Now(); time.Since(start) < time.Duration(codexThreadsFor.Load()); {
 			time.Sleep(wait)
@@ -3292,7 +3292,7 @@ func codexThreadsLater(dir, p string) {
 				// let go first: the Sync it asks for may find another
 				// thread busy and ask again
 				done()
-				codexThreadsAgain()
+				again()
 				return
 			}
 		}

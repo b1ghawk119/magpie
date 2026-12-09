@@ -394,7 +394,7 @@ func (a *audioForm) volcTranscription(p provider.Provider, resource string) (*ve
 		spec["language"] = l
 	}
 	full, _ := json.Marshal(map[string]any{
-		"user":    map[string]any{"uid": "magpie"},
+		"user":    map[string]any{"uid": "client"},
 		"audio":   spec,
 		"request": map[string]any{"model_name": "bigmodel", "enable_itn": true, "enable_punc": true},
 	})

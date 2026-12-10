@@ -59,7 +59,7 @@ const (
 	siwcResource = "https://api.openai.com/v1"
 	// siwcDynamicClient registers the app on its first sign-in
 	siwcDynamicClient = "dynamic_agent_client"
-	siwcAgentName     = "magpie"
+	siwcAgentName     = "API client"
 	// siwcDirectScope lets the token be sent to api.openai.com itself
 	siwcDirectScope = "chatgpt.tokens.use.direct"
 	siwcScopes      = "openid profile email offline_access resource.invoke " + siwcDirectScope
@@ -228,7 +228,7 @@ func listenSIWCCallback() (net.Listener, error) {
 }
 
 // siwcAuthorize is OpenAI's page the sign-in opens. A new account
-// registers magpie (dynamic_agent_client, named magpie); one signed in to
+// registers a neutral API client (dynamic_agent_client); one signed in to
 // again (again, its saved credentials) goes with the client id OpenAI
 // issued it and the hints that pick the same account, as OpenAI asks:
 // signing in again makes no new client.

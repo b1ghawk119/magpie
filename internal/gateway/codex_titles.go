@@ -465,7 +465,7 @@ func (s *Server) codexTitle(w http.ResponseWriter, r *http.Request, body []byte,
 	}
 	id := res.ID
 	if id == "" {
-		id = fmt.Sprintf("resp_magpie_%d", time.Now().UnixNano())
+		id = fmt.Sprintf("resp_%d", time.Now().UnixNano())
 	}
 	var out []any
 	if calls := titleCallItems(res.Output); len(calls) > 0 {
@@ -545,7 +545,7 @@ func (s *Server) codexShaped(w http.ResponseWriter, r *http.Request, body []byte
 	}
 	id := res.ID
 	if id == "" {
-		id = fmt.Sprintf("resp_magpie_%d", time.Now().UnixNano())
+		id = fmt.Sprintf("resp_%d", time.Now().UnixNano())
 	}
 	var out []any
 	if d := shaped(messageText(res)); d != "" {
@@ -570,7 +570,7 @@ func (s *Server) codexPrediction(w http.ResponseWriter, r *http.Request, body []
 	if to == "off" {
 		var out []any
 		if object {
-			out = []any{predictionItem(fmt.Sprintf("resp_magpie_%d", time.Now().UnixNano()), noSuggestion)}
+			out = []any{predictionItem(fmt.Sprintf("resp_%d", time.Now().UnixNano()), noSuggestion)}
 		}
 		s.sentNowhere(w, r, body, "Predictions off",
 			"Codex composer predictions are off in Codex's settings on magpie's Agents page: answered with no prediction, sent nowhere", out)
@@ -610,7 +610,7 @@ func (s *Server) codexPrediction(w http.ResponseWriter, r *http.Request, body []
 	}
 	id := res.ID
 	if id == "" {
-		id = fmt.Sprintf("resp_magpie_%d", time.Now().UnixNano())
+		id = fmt.Sprintf("resp_%d", time.Now().UnixNano())
 	}
 	if !object {
 		var out []any
@@ -918,7 +918,7 @@ func (s *Server) codexTitleOff(w http.ResponseWriter, r *http.Request, body []by
 // was, answered by magpie.
 func (s *Server) sentNowhere(w http.ResponseWriter, r *http.Request, body []byte, who, why string, out []any) {
 	s.answeredHere(r, provider.Responses, body, who, why, func() {
-		writeTitleReply(w, fmt.Sprintf("resp_magpie_%d", time.Now().UnixNano()), out, nil)
+		writeTitleReply(w, fmt.Sprintf("resp_%d", time.Now().UnixNano()), out, nil)
 	})
 }
 

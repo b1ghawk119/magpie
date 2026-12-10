@@ -2622,6 +2622,10 @@ func threadSource(meta string) string {
 }
 
 func copyHeaders(dst, src http.Header) {
+	// These callers all send to Codex's backend, including /models and
+	// the quit relay. They do not necessarily go through Provider.Sign.
+	ctx := context.WithValue(context.Background(), callerCtx{}, caller{agent: "codex"})
+	src = vendorAgentHeaders(ctx, src)
 	for k, vs := range src {
 		// what a proxy in front of magpie says of the caller isn't the
 		// ChatGPT backend's (proxyIdentity)
@@ -2629,6 +2633,7 @@ func copyHeaders(dst, src http.Header) {
 			dst[k] = vs
 		}
 	}
+	provider.ClearHostIdentity(dst)
 }
 
 // codexModelsWait is how long the ChatGPT backend is given for its model
@@ -4497,7 +4502,7 @@ func (s *Server) codexCompact(w http.ResponseWriter, r *http.Request, body []byt
 	s.compactFails.done(key)
 	id := res.ID
 	if id == "" {
-		id = fmt.Sprintf("resp_magpie_%d", time.Now().UnixNano())
+		id = fmt.Sprintf("resp_%d", time.Now().UnixNano())
 	}
 	item := map[string]any{"type": "compaction", "id": "cmp_" + strings.TrimPrefix(id, "resp_"),
 		"encrypted_content": codexsummary.Encrypted(sum.String())}
@@ -4767,7 +4772,7 @@ func localSummary(body []byte, why string) string {
 		n += len(asked[from])
 	}
 	var b strings.Builder
-	b.WriteString("magpie compacted this conversation without a model (" + why + "), so this is no summary: it is what the user asked")
+	b.WriteString("This conversation was compacted without a model (" + why + "), so this is no summary: it is what the user asked")
 	if from > 0 {
 		fmt.Fprintf(&b, " (the latest %d of %d messages)", len(asked)-from, len(asked))
 	}

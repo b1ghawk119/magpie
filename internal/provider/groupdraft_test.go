@@ -94,7 +94,7 @@ func TestDraftGroupAsksAgainWithWhy(t *testing.T) {
 	if !slices.Equal(steps, []int{1, 2, 3}) {
 		t.Errorf("steps heard %v, want each ask as it starts", steps)
 	}
-	if !strings.Contains(f.asked[1], "magpie refused it: these are not ids from the list: anthropic/claude-opus-5.5") {
+	if !strings.Contains(f.asked[1], "The answer was refused: these are not ids from the list: anthropic/claude-opus-5.5") {
 		t.Errorf("second ask doesn't say why:\n%s", f.asked[1])
 	}
 	if !strings.Contains(f.asked[2], "needs the group's classifier") {
